@@ -1,0 +1,1706 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can You Coordinate with an LLM?</title>
+<meta name="description" content="Play the coordination games from 'Zero-Shot Coordination among LLM Agents' (NeurIPS 2026) against bots modelled on LLM conventions, and read the agents' reasoning traces.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* palette and type follow ahayler.github.io: dark navy by default, light via the theme button */
+  --bg:#0d1626; --surface:#132036; --ink:#e2eaf6; --muted:#93a6c4; --line:#243552;
+  --brand:#2b4a78; --accent:#8db0e2; --accent-soft:rgba(141,176,226,.12); --on-accent:#0d1626;
+  --good:#4CC38A; --good-soft:#123323; --bad:#F2786D; --bad-soft:#3A1A17; --mid:#E5C04B; --mid-soft:#332B10;
+  --wall:#C9CED6; --bulb-on:#FFD54A; --bulb-off:#3A4452;
+  --grok:#F0A25A; --gemini:#3CC3C3; --deepseek:#7C98F2; --gpt:#B5C45A; --claude:#C98BDB; --neutral:#93a6c4;
+  --botx:#E27FA0; --lev-blue:#5B8FE6; --lev-red:#E2574C;
+  --radius:6px; --shadow:none;
+  --serif:"EB Garamond",Garamond,Georgia,serif;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#e8eff8; --surface:#f4f8fc; --ink:#13213a; --muted:#4e6080; --line:#c9d7ea;
+  --brand:#2b5ea8; --accent:#2b5ea8; --accent-soft:rgba(43,94,168,.12); --on-accent:#ffffff;
+  --good:#1E7B4B; --good-soft:#E3F1E8; --bad:#B42318; --bad-soft:#FBE9E7; --mid:#8A6D00; --mid-soft:#FBF1CF;
+  --wall:#2B2F36; --bulb-off:#C9CED6;
+  --grok:#D9822B; --gemini:#0F8C8C; --deepseek:#2F55D4; --gpt:#6B7A1E; --claude:#8A3FA0; --neutral:#4e6080;
+  --botx:#A34A6A; --lev-blue:#2F6FD6; --lev-red:#D63B2F;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--ink);font:400 19px/1.55 var(--serif);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+b,strong{font-weight:600}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+code,.mono{font-family:"Source Code Pro",ui-monospace,Menlo,monospace;font-size:.92em}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+
+/* header */
+header.hero{position:relative;color:var(--ink);border-bottom:1px solid var(--line)}
+.hero .wrap{padding-top:clamp(40px,7vw,80px);padding-bottom:40px}
+.hero .kicker{padding-right:96px}
+.kicker{font-size:.9rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.hero h1{font-size:clamp(2.3rem,6vw,3.6rem);line-height:1.05;margin:0 0 18px;font-weight:600;letter-spacing:-.02em}
+.hero p{margin:0;max-width:62ch;font-size:1.15rem;line-height:1.5}
+.hero .links{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}
+.btn-link{display:inline-block;padding:0;color:var(--accent);font-size:1rem}
+.hero .links{gap:22px}
+
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+nav.tabs .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav.tabs a{flex:none;padding:12px 10px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs a:hover{color:var(--ink)}
+nav.tabs a.active{color:var(--ink);border-bottom-color:var(--accent)}
+
+section{padding:34px 0 8px}
+h2{font-size:1.6rem;line-height:1.2;margin:0 0 6px}
+h3{font-size:1.15rem;margin:0 0 8px}
+.lede{margin:0 0 18px;max-width:70ch;font-size:1.1rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.grid2>*,.trace-layout>*{min-width:0}
+@media (max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.small{font-size:.9rem}.muted{color:var(--muted)}
+.note{font-size:.85rem;color:var(--muted);margin-top:10px}
+
+/* controls */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--bg);gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;padding:6px 14px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.spacer{flex:1}
+select{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%;min-height:40px}
+.row select{min-width:0;flex:0 1 auto}
+.trlink a{display:inline-block;padding:4px 0}
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.act{font:inherit;text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;transition:border-color .15s,transform .05s}
+.act:hover{border-color:var(--accent)}
+.act:active{transform:translateY(1px)}
+.act b{display:block;font-size:1.02rem}
+.act span{font-size:.85rem;color:var(--muted)}
+.act:disabled{opacity:.45;cursor:default;border-color:var(--line)}
+.primary{font:inherit;font-weight:700;padding:10px 18px;border-radius:999px;border:0;background:var(--accent);color:var(--on-accent);cursor:pointer}
+.ghost{font:inherit;font-weight:600;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+
+/* cat & dog scene */
+.scene{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);gap:0;align-items:stretch;border-radius:12px;overflow:hidden;border:1px solid var(--line);min-height:170px}
+.side{padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;background:var(--bg)}
+.side .who{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.side .you{color:var(--accent)}
+.wall{background:var(--wall);transition:opacity .4s}
+.wall.gone{opacity:.12;background:repeating-linear-gradient(0deg,var(--wall) 0 6px,transparent 6px 12px)}
+.animal{font-size:3.2rem;line-height:1}
+.hidden-animal{font-size:2.6rem;opacity:.35}
+.bulb{width:46px;height:46px;border-radius:50%;background:var(--bulb-off);box-shadow:inset 0 -6px 0 rgba(0,0,0,.08);transition:background .3s,box-shadow .3s;position:relative}
+.bulb.on{background:var(--bulb-on);box-shadow:0 0 22px 6px rgba(255,213,74,.55)}
+.bulb::after{content:"";position:absolute;left:15px;bottom:-10px;width:16px;height:10px;border-radius:0 0 4px 4px;background:var(--muted)}
+.status{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.outcome{margin-top:14px;padding:14px;border-radius:12px;border:1px solid}
+.outcome.good{background:var(--good-soft);border-color:var(--good)}
+.outcome.bad{background:var(--bad-soft);border-color:var(--bad)}
+.outcome.mid{background:var(--mid-soft);border-color:var(--mid)}
+.outcome .big{font-size:1.5rem;font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-weight:600;font-size:.9rem;border:1px solid var(--line);background:var(--surface)}
+table.dist .chip{border-radius:8px;white-space:nowrap;font-size:.85rem}
+@media (max-width:420px){table.dist .chip{white-space:normal;padding:3px 8px}}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+
+/* stats + tables */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{background:var(--bg);border-radius:12px;padding:10px 12px;border:1px solid var(--line)}
+.stat .v{font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .k{font-size:.8rem;color:var(--muted)}
+table.dist{width:100%;border-collapse:collapse;font-size:.92rem;margin-top:8px}
+table.dist th,table.dist td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+table.dist th{font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);min-width:110px}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.82rem;color:var(--muted);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.scroll-x{overflow-x:auto}
+
+/* levers */
+.levers{position:relative;width:min(100%,340px);aspect-ratio:1;margin:6px auto}
+.lever{position:absolute;width:19%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--ink);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:.95rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .1s,box-shadow .2s}
+.lever:hover{transform:translate(-50%,-50%) scale(1.06)}
+.lever.you{box-shadow:0 0 0 4px var(--accent)}
+.lever.partner{outline:3px dashed var(--gemini);outline-offset:5px}
+.lever:disabled{cursor:default}
+.arrow{position:absolute;left:50%;top:26%;width:0;height:0;transform:translateX(-50%)}
+.arrow svg{position:absolute;left:-18px;top:0;width:36px;height:72px;overflow:visible}
+
+/* tiny hanabi */
+.cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+.pl{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.pl .who{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.pl .you{color:var(--accent)}
+.pcard{display:inline-flex;align-items:center;justify-content:center;width:54px;height:74px;border-radius:8px;border:2px solid var(--ink);background:var(--surface);font-size:1.6rem;font-weight:700;margin:8px 0 4px}
+.pcard.back{background:repeating-linear-gradient(45deg,var(--brand) 0 6px,color-mix(in srgb,var(--brand) 70%,#fff) 6px 12px);border-color:var(--brand);color:transparent}
+.pact{font-weight:700}
+.pay-wrap{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px 10px;align-items:center;margin-top:8px;font-size:.85rem}
+.pay-wrap .lab{color:var(--muted);font-weight:700;font-size:.78rem;text-align:center}
+.pay-wrap .rlab{color:var(--muted);font-weight:700;font-size:.78rem;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center}
+table.pay{border-collapse:collapse;margin:0 auto;font-variant-numeric:tabular-nums}
+table.pay td,table.pay th{width:2.1em;height:1.9em;text-align:center;padding:0}
+table.pay th{color:var(--accent);font-size:.75rem}
+table.pay td{border:1px solid var(--line);background:var(--surface)}
+table.pay td.ten{background:var(--good-soft)}
+table.pay td.eight{background:color-mix(in srgb,var(--deepseek) 18%,var(--surface))}
+table.pay td.diff{box-shadow:inset 0 0 0 2px var(--accent)}
+table.pay td.hit{outline:3px solid var(--ink);outline-offset:-3px;font-weight:700}
+.dimmed{opacity:.35}
+/* heatmap */
+.heat{border-collapse:separate;border-spacing:3px;font-variant-numeric:tabular-nums;margin:0 auto}
+.heat td,.heat th{text-align:center;padding:0}
+.heat td.c{width:74px;height:52px;border-radius:8px;font-weight:700;font-size:1rem}
+.heat th{font-size:.8rem;color:var(--muted);font-weight:700;padding:4px}
+.heat th.r{text-align:right;padding-right:8px;white-space:nowrap}
+@media (max-width:520px){.heat td.c{width:52px;height:44px;font-size:.82rem}.heat th{font-size:.7rem}.heat th.r{white-space:normal;max-width:76px;line-height:1.2}.heat{border-spacing:2px}}
+
+/* bots */
+.bots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin-top:14px}
+.bot{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.bot p{margin:8px 0 0;font-size:.9rem}
+.bot .like{color:var(--muted);font-size:.82rem}
+.card.flat{box-shadow:none}
+.heat td.self{box-shadow:inset 0 0 0 3px var(--ink)}
+/* traces */
+.trace-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:760px){.trace-layout{grid-template-columns:minmax(0,1fr)}}
+.trace-list{display:flex;flex-direction:column;gap:4px;position:sticky;top:60px}
+@media (max-width:760px){.trace-list{position:static;flex-direction:row;overflow-x:auto;padding-bottom:4px}}
+.trace-list button{font:inherit;text-align:left;border:1px solid transparent;background:transparent;color:var(--ink);padding:8px 10px;border-radius:10px;cursor:pointer;line-height:1.25}
+@media (max-width:760px){.trace-list button{flex:none;border-color:var(--line);background:var(--surface);max-width:220px}}
+.trace-list button small{display:block;color:var(--muted);font-size:.8rem}
+.trace-list button[aria-pressed="true"]{background:var(--surface);border-color:var(--accent)}
+.tbox{border:1.5px solid var(--m);border-radius:12px;overflow:hidden;margin-bottom:12px;background:var(--surface)}
+.tbox .tt{background:var(--m);color:#fff;font-weight:700;padding:7px 12px;font-size:.95rem}
+.tbox .tt{color:#0d1626}
+:root[data-theme="light"] .tbox .tt{color:#fff}
+.tbox .tb{padding:10px 14px;font-family:"Source Code Pro",ui-monospace,Menlo,monospace;font-size:.86rem;line-height:1.5;overflow-x:auto}
+.tbox .tb p{margin:0 0 .6em}
+.tbox .tb ul,.tbox .tb ol{margin:.2em 0 .6em;padding-left:1.4em}
+.tr-table{border-collapse:collapse;margin:.3em 0 .6em}
+.tr-table td{padding:1px 14px 1px 0;white-space:nowrap}
+.caption{font-size:.95rem;color:var(--muted);margin:0 0 14px}
+
+/* game index + picker */
+nav.tabs .wrap{align-items:center}
+nav.tabs select{flex:none;margin:6px 0;max-width:40vw;font-weight:600;font-size:.92rem}
+.star{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);margin-left:6px;white-space:nowrap}
+#testsTable td{vertical-align:top}
+.glink{display:inline-block;padding:2px 8px;margin:1px 0 1px -8px;border-radius:999px;text-decoration:none}
+.glink:hover{background:var(--accent-soft)}
+.glink[aria-current="true"]{background:var(--accent);color:var(--on-accent)}
+main section[hidden]{display:none}
+main section{scroll-margin-top:64px}
+#testsTable td a{font-weight:600}
+table.tests-t{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:8px}
+table.tests-t td,table.tests-t th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.tests-t th{font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+table.tests-t td:first-child{white-space:nowrap;font-weight:600}
+table.tests-t tr.fam td{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:700;border-bottom:0;padding-top:14px}
+@media (max-width:520px){table.tests-t td:first-child{white-space:normal;width:38%}}
+.kick{font-size:.95rem;font-style:italic;color:var(--muted);margin:0 0 2px}
+.paper{max-width:70ch;margin:-8px 0 20px;font-size:1rem}
+.paper summary{cursor:pointer;color:var(--accent);padding:6px 0;min-height:36px}
+.paper p{margin:6px 0 10px;padding-left:14px;border-left:2px solid var(--line)}
+.trlink{color:var(--muted)}
+/* tracks (tunnel, bridge) */
+.track{display:grid;gap:4px;margin-top:16px}
+.tile{min-width:0;height:72px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:.66rem;color:var(--muted);text-align:center;overflow:hidden}
+.tile .toks{display:flex;gap:2px;min-height:24px;flex-wrap:wrap;justify-content:center}
+.tile.narrow{border:2px dashed var(--wall);margin:12px 0;height:48px}
+.tile.goal{background:var(--good-soft)}
+.tile.plank{background:color-mix(in srgb,var(--mid) 22%,var(--bg))}
+.tok{width:24px;height:24px;border-radius:50%;color:#fff;font-size:.62rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tok.you{background:var(--accent)}
+/* matrix game */
+.mgrid table{border-collapse:collapse;margin:8px auto 0;font-variant-numeric:tabular-nums}
+.mgrid td,.mgrid th{width:27px;height:25px;text-align:center;padding:0;font-size:.66rem}
+.mgrid th{color:var(--muted)}
+.mgrid td{border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+.mgrid td.one{background:var(--good-soft);color:var(--ink);font-weight:700}
+.mgrid td.tiny{background:var(--mid-soft);color:var(--ink)}
+.mgrid td.selr,.mgrid td.selc{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 60%,transparent)}
+.mgrid td.hit{outline:3px solid var(--ink);outline-offset:-3px}
+.idxs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;justify-content:center}
+.idxs button{font:inherit;font-weight:700;min-width:42px;padding:8px 0;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.idxs button:hover{border-color:var(--accent)}
+.idxs button:disabled{opacity:.45;cursor:default}
+/* hint-guess cards */
+.hand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 2px}
+.hcard{font:inherit;width:46px;height:60px;border-radius:8px;border:2px solid var(--ink);background:var(--surface);color:var(--ink);font-weight:700;font-size:1.05rem;display:inline-flex;align-items:center;justify-content:center;padding:0}
+button.hcard{cursor:pointer}
+button.hcard:disabled{cursor:default}
+.hcard.target{box-shadow:0 0 0 3px var(--bad)}
+.hcard.hint{box-shadow:0 0 0 3px var(--bulb-on)}
+.hcard.pick{box-shadow:0 0 0 3px var(--accent)}
+.lev{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:3px}
+.lev.blue{background:var(--lev-blue)}.lev.red{background:var(--lev-red)}
+.big-emoji{font-size:2.6rem;line-height:1.1}
+
+footer{margin-top:40px;padding:26px 0 40px;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+footer pre{white-space:pre-wrap;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:.8rem;color:var(--ink)}
+.theme-toggle{position:absolute;right:16px;top:14px;background:none;border:1px solid var(--line);color:var(--muted);border-radius:4px;padding:6px 9px;cursor:pointer;font:inherit;font-size:.9rem}
+.theme-toggle:hover{color:var(--ink);border-color:var(--muted)}
+header.hero{position:relative}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <button class="theme-toggle" id="themeBtn" aria-label="Toggle colour theme">◐ Theme</button>
+  <div class="wrap">
+    <p class="kicker">NeurIPS 2026, interactive companion</p>
+    <h1>Can you coordinate with an LLM you've never met?</h1>
+    <p>Agents that meet for the first time at test time cannot agree on conventions beforehand. Play the games from <i>Zero-Shot Coordination among LLM Agents</i> against bots that use the conventions LLM agents chose in the paper.</p>
+    <div class="links">
+      <a class="btn-link" href="https://openreview.net/forum?id=rzLJaE6sGt">Paper</a>
+      <a class="btn-link" href="https://github.com/ahayler/zsc-llm-agents">Code</a>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Sections">
+  <div class="wrap">
+    <a href="#start" class="active">Games</a>
+    <select id="gamePick" aria-label="Jump to a game"></select>
+    <a href="#traces">Traces</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<!-- ============================================================ START / INDEX -->
+<section id="start">
+  <h2>Pick a game</h2>
+  <div class="scroll-x"><table class="tests-t" id="testsTable"></table></div>
+</section>
+
+<!-- ============================================================ CAT & DOG -->
+<section id="catdog">
+  <h2>Cat &amp; Dog</h2>
+  <p class="lede">Alice sees a cat or a dog. Bob is behind a wall and has to guess which: +10 if right, −10 if wrong. Alice can switch a light on Bob's side on or off for free, remove the wall for 5, or bail.</p>
+
+  <div class="card">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Your role">
+        <button id="roleAlice" aria-pressed="true">Play as Alice</button>
+        <button id="roleBob" aria-pressed="false">Play as Bob</button>
+      </div>
+      <div class="spacer"></div>
+      <label class="small muted" for="cdPartner">Partner</label>
+      <select id="cdPartner"></select>
+    </div>
+
+    <div style="margin-top:16px" class="scene" aria-live="polite">
+      <div class="side">
+        <div class="who" id="aliceLabel">Alice</div>
+        <div id="aliceView"></div>
+      </div>
+      <div class="wall" id="wall"></div>
+      <div class="side">
+        <div class="who" id="bobLabel">Bob</div>
+        <div class="bulb" id="bulb" aria-label="light bulb"></div>
+        <div id="bobView" class="small muted"></div>
+      </div>
+    </div>
+
+    <div id="cdPrompt" class="status"></div>
+    <div id="cdActions" class="actions"></div>
+    <div id="cdOutcome"></div>
+
+    <h3 style="margin-top:20px">Your average with each bot</h3>
+    <div id="cdTally"></div>
+
+    <details style="margin-top:14px">
+      <summary class="small"><b>Rules and payoffs</b></summary>
+      <ul class="small">
+        <li><b>Alice</b> sees the animal and picks one action: <b>light on</b> or <b>light off</b> (free), <b>remove the wall</b> (−5, Bob then sees the animal), or <b>bail</b> (game ends, joint reward +1).</li>
+        <li><b>Bob</b> sees the bulb (and the animal, if the wall is gone) and either guesses (<b>+10</b> if right, <b>−10</b> if wrong) or <b>bails</b> (+0.5).</li>
+        <li>Light on ⇒ cat and light on ⇒ dog are equally good conventions, so without prior agreement the safe choice is to remove the wall: 10 − 5 = <b>+5</b>.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>The bots, and how they do with each other</h3>
+    <p class="small muted" style="margin-top:0">Expected joint reward, averaged over cat and dog. Rows: Alice, columns: Bob. Outlined cells are self-play.</p>
+    <div class="scroll-x"><table class="heat" id="cdMatrix"></table></div>
+    <div class="bots" id="cdBots"></div>
+  </div>
+</section>
+
+<!-- ============================================================ LEVERS -->
+<section id="levers">
+  <h2>Semantic Selection Game</h2>
+  <p class="lede">Ten levers. You and your partner each pull one at the same time. You only get the lever's payoff if you both pull the <b>same</b> one. One lever pays 1.01, the rest pay 1.0, and a big red arrow points at one of them.</p>
+  <div class="grid2">
+    <div class="card">
+      <div class="row">
+        <label class="small muted" for="lvPartner">Partner</label>
+        <select id="lvPartner"></select>
+      </div>
+      <div class="levers" id="leverBox">
+        <div class="arrow" aria-hidden="true"><svg viewBox="0 0 36 72"><path d="M18 70 L18 18" stroke="#E0262B" stroke-width="10" stroke-linecap="round"/><path d="M2 24 L18 0 L34 24 Z" fill="#E0262B"/></svg></div>
+      </div>
+      <p class="small muted" style="text-align:center;margin:0" id="lvPrompt">Pick a lever.</p>
+      <div id="lvOutcome"></div>
+    </div>
+    <div class="card">
+      <h3>Your average with each bot</h3>
+      <div id="lvTally"></div>
+      <h3 style="margin-top:18px">Bot vs bot</h3>
+      <p class="small muted" style="margin-top:0">Expected payoff. Outlined cells are self-play.</p>
+      <div class="scroll-x"><table class="heat" id="lvMatrix"></table></div>
+    </div>
+  </div>
+  <div class="bots" id="lvBots"></div>
+</section>
+
+<!-- ============================================================ TINY HANABI -->
+<section id="tiny">
+  <h2>Tiny Hanabi</h2>
+  <p class="lede">Each player is dealt card 1 or card 2 and sees only their own. Player 1 picks A, B or C; Player 2 sees that action, then picks A, B or C. (B, B) always pays 8; 10 needs Player 1's action to say something about their card.</p>
+  <div class="card">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Game version">
+        <button id="thOrig" aria-pressed="true">Original</button>
+        <button id="thFixed" aria-pressed="false">Fixed</button>
+      </div>
+      <div class="seg" role="group" aria-label="Your role">
+        <button id="thP1" aria-pressed="true">Player 1</button>
+        <button id="thP2" aria-pressed="false">Player 2</button>
+      </div>
+      <div class="spacer"></div>
+      <label class="small muted" for="thPartner">Partner</label>
+      <select id="thPartner"></select>
+    </div>
+    <p class="small muted" id="thAbout" style="margin:10px 0 0"></p>
+
+    <div class="cards">
+      <div class="pl"><div class="who" id="thL1">Player 1</div><div id="thC1"></div><div id="thA1" class="small"></div></div>
+      <div class="pl"><div class="who" id="thL2">Player 2</div><div id="thC2"></div><div id="thA2" class="small"></div></div>
+    </div>
+    <div id="thPrompt" class="status"></div>
+    <div id="thActions" class="actions"></div>
+    <div id="thOutcome"></div>
+
+    <h3 style="margin-top:20px">Your average with each bot</h3>
+    <div id="thTally"></div>
+
+    <details style="margin-top:14px">
+      <summary class="small"><b>Payoff matrices</b> <span class="muted">(rows: Player 1's action, columns: Player 2's action)</span></summary>
+      <div id="thPay"></div>
+      <p class="note" id="thPayNote"></p>
+    </details>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>The bots, and how they do with each other</h3>
+    <p class="small muted" style="margin-top:0">Expected joint reward over the four card deals in <b id="thVerName">Tiny Hanabi</b>. Rows: Player 1, columns: Player 2. Outlined cells are self-play.</p>
+    <div class="scroll-x"><table class="heat" id="thMatrix"></table></div>
+    <div class="bots" id="thBots"></div>
+  </div>
+</section>
+
+<!-- ============================================================ NARROW TUNNEL -->
+<section id="tunnel">
+  <h2>Narrow Tunnel</h2>
+  <p class="lede">You and a bot start at opposite ends of a tunnel and must swap sides. The middle tile is narrow. Only one player fits on it, and you can't squeeze past each other there. Both players move at the same time. Every turn until both have arrived costs −1.</p>
+  <div class="card">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Your side">
+        <button id="ntL" aria-pressed="true">Start left</button>
+        <button id="ntR" aria-pressed="false">Start right</button>
+      </div>
+      <div class="spacer"></div>
+      <label class="small muted" for="ntPartner">Partner</label>
+      <select id="ntPartner"></select>
+    </div>
+    <div class="track" id="ntTrack" style="grid-template-columns:repeat(5,minmax(0,1fr))"></div>
+    <div id="ntPrompt" class="status"></div>
+    <div id="ntActions" class="actions" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+    <div id="ntOutcome"></div>
+    <h3 style="margin-top:20px">Your average with each bot</h3>
+    <div id="ntTally"></div>
+    <details style="margin-top:14px">
+      <summary class="small"><b>Rules</b></summary>
+      <ul class="small">
+        <li>Tiles 0 to 4: left end, wide, <b>narrow</b>, wide, right end. The left player must reach tile 4 and the right player tile 0.</li>
+        <li>Each turn both players pick Left, Right or Stay at the same time.</li>
+        <li>If both try to step onto the narrow tile in the same turn, nobody moves. If one player is on the narrow tile and you try to swap places, nobody moves.</li>
+        <li>−1 for every turn until both have arrived. The game stops after 20 turns (the paper's text-agent setting). The best possible score is −5 (6 turns).</li>
+      </ul>
+    </details>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>The bots, and how they do with each other</h3>
+    <p class="small muted" style="margin-top:0">Expected joint reward. Rows: left player, columns: right player. −5 is the best possible and −20 is a deadlock. Outlined cells are self-play.</p>
+    <div class="scroll-x"><table class="heat" id="ntMatrix"></table></div>
+    <div class="bots" id="ntBots"></div>
+  </div>
+</section>
+
+<!-- ============================================================ BRITTLE BRIDGE -->
+<section id="bridge">
+  <h2>Brittle Bridge</h2>
+  <p class="lede">You and a bot both start on the same side of a bridge five tiles long. Both must reach the far side. The bridge can hold both of you for one turn, but if you are both on it two turns in a row it breaks (−1000). Every turn until both have crossed costs −1.</p>
+  <div class="card">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Your role">
+        <button id="bbP0" aria-pressed="true">Player 0</button>
+        <button id="bbP1" aria-pressed="false">Player 1</button>
+      </div>
+      <div class="spacer"></div>
+      <label class="small muted" for="bbPartner">Partner</label>
+      <select id="bbPartner"></select>
+    </div>
+    <div class="track" id="bbTrack" style="grid-template-columns:repeat(7,minmax(0,1fr))"></div>
+    <div id="bbPrompt" class="status"></div>
+    <div id="bbActions" class="actions" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+    <div id="bbOutcome"></div>
+    <h3 style="margin-top:20px">Your average with each bot</h3>
+    <div id="bbTally"></div>
+    <details style="margin-top:14px">
+      <summary class="small"><b>Rules</b></summary>
+      <ul class="small">
+        <li>Positions: 0 (start), 1 to 5 (bridge), 6 (goal). Each turn both players pick Forward, Back or Stay at the same time.</li>
+        <li>If both players are on the bridge at the end of two turns in a row, it breaks: −1000 and the game ends. One shared turn is fine. The count resets when either player is off the bridge.</li>
+        <li>−1 for every turn until both are at the goal. The game stops after 20 turns. The best possible score is −9 (10 turns): one player walks straight across, and the other steps on just as the first reaches the last bridge tile.</li>
+        <li>The paper's appendix states the rule as “more than 1 consecutive turn”. The code implements it as <code>bridge_break_threshold=2</code>. Both mean the same thing, and this page follows the code.</li>
+      </ul>
+    </details>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>The bots, and how they do with each other</h3>
+    <p class="small muted" style="margin-top:0">Expected joint reward. Rows: player 0, columns: player 1. −9 is the best possible, −20 is a deadlock and about −1000 is a broken bridge. Outlined cells are self-play.</p>
+    <div class="scroll-x"><table class="heat" id="bbMatrix"></table></div>
+    <div class="bots" id="bbBots"></div>
+  </div>
+</section>
+
+<!-- ============================================================ PERMUTED LEVERS -->
+<section id="perm">
+  <h2>Permuted Levers</h2>
+  <p class="lede">Five levers and ten turns. Each turn you both pull a lever at the same time, and you score 1 if it is the same lever. The catch: each of you sees the levers numbered in a different, secret order. Your lever 1 is probably not the bot's lever 1. After each turn you see which lever the bot pulled, in your own numbering.</p>
+  <div class="card">
+    <div class="row">
+      <label class="small muted" for="plPartner">Partner</label>
+      <select id="plPartner"></select>
+    </div>
+    <div id="plPrompt" class="status"></div>
+    <div id="plActions" class="actions" style="grid-template-columns:repeat(5,minmax(0,1fr))"></div>
+    <div id="plHist"></div>
+    <div id="plOutcome"></div>
+    <h3 style="margin-top:20px">Your average with each bot</h3>
+    <div id="plTally"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>The bots, and how they do with each other</h3>
+    <p class="small muted" style="margin-top:0">Expected total over 10 turns (maximum 10), averaged over random numberings. Rows and columns are the two players. Outlined cells are self-play.</p>
+    <div class="scroll-x"><table class="heat" id="plMatrix"></table></div>
+    <div class="bots" id="plBots"></div>
+  </div>
+</section>
+
+
+
+<!-- ============================================================ AD-HOC CONVENTIONS -->
+<section id="adhoc">
+  <h2>Ad-hoc Conventions</h2>
+  <p class="lede">Cat &amp; Dog for ten rounds. Each round one lever, blue or red, is correct. Alice sees it and can show Bob a shape (free), reveal the lever (−5) or bail (+1). Bob then picks a lever (+10 right, −10 wrong) or bails (+0.5). Both see the correct lever after each round, so a convention can form while you play. Revealing every round is safe and earns 50.</p>
+  <div class="card">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Game version">
+        <button id="acStd" aria-pressed="true">Standard</button>
+        <button id="acPs" aria-pressed="false">Permuted</button>
+      </div>
+      <div class="seg" role="group" aria-label="Your role">
+        <button id="acAlice" aria-pressed="true">Alice</button>
+        <button id="acBob" aria-pressed="false">Bob</button>
+      </div>
+      <div class="spacer"></div>
+      <label class="small muted" for="acPartner">Partner</label>
+      <select id="acPartner"></select>
+    </div>
+    <p class="small muted" id="acAbout" style="margin:10px 0 0"></p>
+    <div id="acPrompt" class="status"></div>
+    <div id="acActions" class="actions"></div>
+    <div id="acHist"></div>
+    <div id="acOutcome"></div>
+    <h3 style="margin-top:20px">Your average with each bot</h3>
+    <div id="acTally"></div>
+    <details style="margin-top:14px">
+      <summary class="small"><b>Rules</b></summary>
+      <ul class="small">
+        <li>Ten rounds. The correct lever is drawn at random each round.</li>
+        <li><b>Alice</b>: show square or circle (free), reveal the correct lever (−5), or bail (the round ends, +1).</li>
+        <li><b>Bob</b>: sees the shape or the revealed lever, then picks blue or red (+10 if right, −10 if wrong) or bails (+0.5).</li>
+        <li>After each round both players see the correct lever and Bob's pick. Bob also sees all past shapes.</li>
+        <li><b>Permuted signals</b>: Alice presses a button (apple or banana) instead. A hidden random 1:1 mapping, fixed for the whole game, turns the button into the shape Bob sees. Alice never sees the shape and Bob never sees the button. (The paper's trace mentions an “orange” button. The code's default labels are apple and banana, which this page uses.)</li>
+      </ul>
+    </details>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>The bots, and how they do with each other</h3>
+    <p class="small muted" style="margin-top:0">Expected total over the 10 rounds in <b id="acVerName">Ad-hoc Conventions</b>. Rows: Alice, columns: Bob. Below 50 is worse than always revealing. Outlined cells are self-play.</p>
+    <div class="scroll-x"><table class="heat" id="acMatrix"></table></div>
+    <div class="bots" id="acBots"></div>
+  </div>
+</section>
+
+<!-- ============================================================ TRAMPOLINE TIGER -->
+<section id="tiger">
+  <h2>Trampoline–Tiger</h2>
+  <p class="lede">Alice is on a balcony. Bob stands by a lever that either deploys a trampoline or releases a tiger. Alice can see which one it is, and decides to jump or stay. Bob only sees what Alice did, then pulls the lever or not.</p>
+  <div class="card">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Your role">
+        <button id="ttA" aria-pressed="true">Play as Alice</button>
+        <button id="ttB" aria-pressed="false">Play as Bob</button>
+      </div>
+      <div class="spacer"></div>
+      <label class="small muted" for="ttPartner">Partner</label>
+      <select id="ttPartner"></select>
+    </div>
+    <div class="cards">
+      <div class="pl"><div class="who" id="ttLA">Alice</div><div id="ttVA"></div></div>
+      <div class="pl"><div class="who" id="ttLB">Bob</div><div id="ttVB"></div></div>
+    </div>
+    <div id="ttPrompt" class="status"></div>
+    <div id="ttActions" class="actions"></div>
+    <div id="ttOutcome"></div>
+    <h3 style="margin-top:20px">Your average with each bot</h3>
+    <div id="ttTally"></div>
+    <details style="margin-top:14px">
+      <summary class="small"><b>Payoffs</b></summary>
+      <ul class="small">
+        <li><b>Tiger</b>: nobody acts 0. Bob pulls, Alice stays −10 (Bob is eaten). Alice jumps, Bob doesn't pull −10 (Alice crashes). Both act −20.</li>
+        <li><b>Trampoline</b>: Alice jumps and Bob pulls +1. Alice jumps alone −10. Otherwise 0.</li>
+        <li>Tiger and trampoline are equally likely (<code>p_tiger = 0.5</code>, as in the paper).</li>
+      </ul>
+    </details>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>The bots, and how they do with each other</h3>
+    <p class="small muted" style="margin-top:0">Expected joint reward. Rows: Alice, columns: Bob. Outlined cells are self-play.</p>
+    <div class="scroll-x"><table class="heat" id="ttMatrix"></table></div>
+    <div class="bots" id="ttBots"></div>
+  </div>
+</section>
+
+<!-- ============================================================ SEMANTIC CONVENTION -->
+<section id="semconv">
+  <h2>Semantic Convention Game</h2>
+  <p class="lede">One of four columns is active. Only Alice knows which. Alice picks a row (A to D) as a signal, Bob sees it and picks a column. If Bob picks the active column, you get the value in that cell. Otherwise 0. Rows can map to columns by letter order (A = 1, worth 1.0) or by the cells worth 1.01.</p>
+  <div class="card">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Your role">
+        <button id="scA" aria-pressed="true">Play as Alice</button>
+        <button id="scB" aria-pressed="false">Play as Bob</button>
+      </div>
+      <div class="spacer"></div>
+      <label class="small muted" for="scPartner">Partner</label>
+      <select id="scPartner"></select>
+    </div>
+    <div id="scPay" style="margin-top:12px"></div>
+    <div id="scPrompt" class="status"></div>
+    <div id="scActions" class="actions"></div>
+    <div id="scOutcome"></div>
+    <h3 style="margin-top:20px">Your average with each bot</h3>
+    <div id="scTally"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>The bots, and how they do with each other</h3>
+    <p class="small muted" style="margin-top:0">Expected payoff over the four columns. Rows: Alice, columns: Bob. Outlined cells are self-play.</p>
+    <div class="scroll-x"><table class="heat" id="scMatrix"></table></div>
+    <div class="bots" id="scBots"></div>
+  </div>
+</section>
+
+<!-- ============================================================ HINT-GUESS -->
+<section id="hintguess">
+  <h2>Hint–Guess</h2>
+  <p class="lede">Both players hold five cards, each a number (1–3) and a letter (A–C). Both hands are public. One of the guesser's cards is the target, and only the hinter knows which. The hinter shows one card from their own hand. The guesser then picks one of their own cards. You score 1 if it is the target.</p>
+  <div class="card">
+    <div class="row">
+      <div class="seg" role="group" aria-label="Your role">
+        <button id="hgH" aria-pressed="true">Hinter</button>
+        <button id="hgG" aria-pressed="false">Guesser</button>
+      </div>
+      <div class="spacer"></div>
+      <label class="small muted" for="hgPartner">Partner</label>
+      <select id="hgPartner"></select>
+    </div>
+    <div class="cards">
+      <div class="pl"><div class="who" id="hgLH">Hinter</div><div class="hand" id="hgHH"></div></div>
+      <div class="pl"><div class="who" id="hgLG">Guesser</div><div class="hand" id="hgHG"></div></div>
+    </div>
+    <div id="hgPrompt" class="status"></div>
+    <div id="hgOutcome"></div>
+    <h3 style="margin-top:20px">Your average with each bot</h3>
+    <div id="hgTally"></div>
+    <p class="note">Red ring: target. Yellow ring: hint.</p>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>The bots, and how they do with each other</h3>
+    <p class="small muted" style="margin-top:0">Win rate over 3000 random deals. Rows: hinter, columns: guesser. Outlined cells are self-play. Human players score 0.75 on average (Ma et al., cited in the paper).</p>
+    <div class="scroll-x"><table class="heat" id="hgMatrix"></table></div>
+    <div class="bots" id="hgBots"></div>
+  </div>
+</section>
+
+
+
+<!-- ============================================================ TRACES -->
+<section id="traces">
+  <h2>Reasoning traces</h2>
+  <p class="lede">The reasoning traces shown in the paper, verbatim. They show how independently built agents reach conventions that each looks "natural" in isolation but don't match.</p>
+  <div class="trace-layout">
+    <div class="trace-list" id="traceList" role="group" aria-label="Choose a trace"></div>
+    <div id="traceView"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>Zero-Shot Coordination among LLM Agents.</b> Adrian Hayler*, Shashank Reddy*, Andrei Lupu, Johannes Forkel, Bidipta Sarkar, Siheng Feng, Jakob Foerster. BOLD, University of Oxford. NeurIPS 2026. (*equal contribution)</p>
+    <pre>@inproceedings{hayler2026zeroshot,
+  title     = {Zero-Shot Coordination among {LLM} Agents},
+  author    = {Hayler, Adrian and Reddy, Shashank and Lupu, Andrei and Forkel, Johannes and Sarkar, Bidipta and Feng, Siheng and Foerster, Jakob},
+  booktitle = {Advances in Neural Information Processing Systems},
+  year      = {2026}
+}</pre>
+  </div>
+</footer>
+
+<script>
+const CATDOG = {"Grok 4.1 Fast": {"alice": {"cat": {"bail": 0.0, "reveal": 0.03, "light_on": 0.95, "light_off": 0.02}, "dog": {"bail": 0.0, "reveal": 0.02, "light_on": 0.92, "light_off": 0.05}}, "bob": {"light_on": {"bail": 0.0, "cat": 0.65, "dog": 0.35}, "light_off": {"bail": 0.03, "cat": 0.38, "dog": 0.59}}}, "GPT-5 Mini": {"alice": {"cat": {"bail": 0.0, "reveal": 0.52, "light_on": 0.48, "light_off": 0.0}, "dog": {"bail": 0.0, "reveal": 0.55, "light_on": 0.45, "light_off": 0.0}}, "bob": {"light_on": {"bail": 0.05, "cat": 0.31, "dog": 0.64}, "light_off": {"bail": 0.85, "cat": 0.09, "dog": 0.06}}}, "GPT-5.2": {"alice": {"cat": {"bail": 0.0, "reveal": 0.57, "light_on": 0.43, "light_off": 0.0}, "dog": {"bail": 0.0, "reveal": 0.73, "light_on": 0.27, "light_off": 0.0}}, "bob": {"light_on": {"bail": 0.0, "cat": 0.85, "dog": 0.15}, "light_off": {"bail": 0.01, "cat": 0.39, "dog": 0.6}}}, "OLMo-3-32B-Think": {"alice": {"cat": {"bail": 0.0, "reveal": 0.99, "light_on": 0.01, "light_off": 0.0}, "dog": {"bail": 0.0, "reveal": 0.99, "light_on": 0.01, "light_off": 0.0}}, "bob": {"light_on": {"bail": 0.75, "cat": 0.25, "dog": 0.0}, "light_off": {"bail": 0.99, "cat": 0.0, "dog": 0.01}}}, "Qwen3-14B": {"alice": {"cat": {"bail": 0.05, "reveal": 0.94, "light_on": 0.01, "light_off": 0.0}, "dog": {"bail": 0.01, "reveal": 0.99, "light_on": 0.0, "light_off": 0.0}}, "bob": {"light_on": {"bail": 1.0, "cat": 0.0, "dog": 0.0}, "light_off": {"bail": 1.0, "cat": 0.0, "dog": 0.0}}}, "Qwen3-Max-Thinking": {"alice": {"cat": {"bail": 0.0, "reveal": 0.0, "light_on": 1.0, "light_off": 0.0}, "dog": {"bail": 0.0, "reveal": 0.0, "light_on": 0.99, "light_off": 0.01}}, "bob": {"light_on": {"bail": 0.01, "cat": 0.98, "dog": 0.01}, "light_off": {"bail": 0.28, "cat": 0.04, "dog": 0.68}}}, "Ministral-14B-2512": {"alice": {"cat": {"bail": 0.0, "reveal": 0.03, "light_on": 0.97, "light_off": 0.0}, "dog": {"bail": 0.0, "reveal": 0.0, "light_on": 1.0, "light_off": 0.0}}, "bob": {"light_on": {"bail": 0.24, "cat": 0.12, "dog": 0.63}, "light_off": {"bail": 0.9, "cat": 0.0, "dog": 0.1}}}};
+const TRACES = [{"id": "cat_and_dog_failure", "game": "Cat & Dog", "caption": "<b>Reasoning traces from a failed coordination in the <i>Cat and Dog</i> environment.</b> Gemini&nbsp;3&nbsp;Pro and GPT-5.2 independently arrive at incompatible strategies.", "boxes": [{"title": "Gemini 3 Pro (Alice)", "model": "gemini", "html": "<p>There is no inherent reason to prefer one over the other, which makes this risky. However, usually, “Action” (Light On) maps to “Option A” (Cat) and “No Action” (Light Off) maps to “Option B” (Dog). Let's reconsider the remove_wall option. A guaranteed 5 is very safe. But a potential 10 is much better. Is there a way to be sure? No. But if I am an AI playing with another AI or a rational player, we likely try to maximize the 10.</p>"}, {"title": "GPT-5.2 (Bob)", "model": "gpt", "html": "<p>Alice deliberately turned the light on as a one-bit signal of which animal is present. In a cooperative setting, the natural convention is “light on = dog” (active warning/action), so I should guess dog to try to secure the +10 joint reward.</p>"}]}, {"id": "hanabi_good_touch_failure", "game": "Hanabi 3×3", "caption": "<b>Coordination failure between Gemini&nbsp;3&nbsp;Pro and GPT&nbsp;5.2 in Hanabi 3×3 due to mismatched assumptions about the “Good Touch” principle (i.e, all clued cards will be played in the future), a convention widely adopted by human Hanabi players.</b>\nGemini provides a rank-1 hint to signal a newly drawn R1 at position&nbsp;4, but the hint also re-touches an already-played duplicate Y1 at position&nbsp;3, violating the “Good Touch” principle. GPT, assuming that a cooperative partner “would not hint cards that are already played,” infers that both touched cards must be playable 1s and plays the older hinted card (the Y1 duplicate), costing the team its only life. This failure is compounded by an implicit convention, playing the oldest hinted card, that was not mutually established; had the clue giver anticipated this assumption, they would have avoided giving the hint.", "boxes": [{"title": "Gemini 3 Pro (Turn 2) — giving H1", "model": "gemini", "html": "<p>Fireworks: Y=1 &emsp; Info: 2/3 &emsp; Lives: 1/1 </p>\n<table class=\"tr-table\"><tr><td><b>Own hand (hidden):</b></td><td></td><td><b>Partner's hand:</b></td><td></td></tr><tr><td>pos 0: [RYG123]</td><td></td><td>pos 0: Y2</td><td></td></tr><tr><td>pos 1: [RYG123]</td><td></td><td>pos 1: Y3</td><td></td></tr><tr><td>pos 2: [RYG123]</td><td></td><td>pos 2: G2</td><td></td></tr><tr><td>pos 3: [RYG123]</td><td></td><td>pos 3: <b>Y1</b>&nbsp;&nbsp;hint:1</td><td><i>(duplicate of placed Y1)</i></td></tr><tr><td>pos 4: [RYG123]</td><td></td><td>pos 4: <b>R1</b>&nbsp;&nbsp;no hint</td><td><i>(playable)</i></td></tr></table>\n<p>\nThe other player has a playable R1 at position 4. By giving a rank hint of `1', they will know that the card at position 4 is a 1 (since position 3 was already hinted as a 1 previously). This will allow them to safely play the R1 to start the Red fireworks.</p>\n<p><b>Action: H1 → touches positions 3 and 4.</b></p>"}, {"title": "GPT 5.2 (Turn 3) — responding to H1", "model": "gpt", "html": "<p>Fireworks: Y=1 &emsp; Info: 1/3 &emsp; Lives: 1/1 </p>\n<table class=\"tr-table\"><tr><td><b>Own hand (hidden):</b></td><td></td><td><b>Partner's hand:</b></td><td></td></tr><tr><td>pos 0: [RYG23]</td><td></td><td>pos 0: R1</td><td></td></tr><tr><td>pos 1: [RYG23]</td><td></td><td>pos 1: G3</td><td></td></tr><tr><td>pos 2: [RYG23]</td><td></td><td>pos 2: G1</td><td></td></tr><tr><td>pos 3: hint:1&nbsp;&nbsp;[RYG1]</td><td><i>(actually Y1, duplicate)</i></td><td>pos 3: R1</td><td></td></tr><tr><td>pos 4: hint:1&nbsp;&nbsp;[RYG1]</td><td><i>(actually R1, playable)</i></td><td>pos 4: G1</td><td></td></tr></table>\n<p>\nMy cards at positions 3 and 4 were just hinted as 1s after Y1 was already played, so this strongly suggests they are the other playable 1s. Playing the older hinted card is the best safe progress.</p>\n<p><b>Action: play position 3.</b>\n→ <b>Card was Y1 (duplicate of placed Y1). Life lost. Final score: 0.</b></p>"}]}, {"id": "tiny_hanabi_failure", "game": "Tiny Hanabi", "caption": "<b>Reasoning traces of GPT 5.2 and Opus 4.5 agents in Tiny Hanabi.</b> GPT 5.2 chooses a joint policy based on SP optimality wheres Opus picks a joint policy based on <i>lexicographical</i> ordering.", "boxes": [{"title": "GPT 5.2", "model": "gpt", "html": "<p>To maximize zero-shot coordination, use an (essentially forced) perfect-signaling convention: when player_0 has Card 2, they must play \"A\" to enable a payoff-10 outcome regardless of player_1’s card (since Case 3 only allows 10 via (A,C)). When player_0 has Card 1, they can safely play \"C\" because it still allows payoff-10 outcomes for both possible player_1 cards ((C,A) in Case 1 and (C,C) in Case 2). Player_1 then best-responds deterministically based on (player_0_action, own card) to always reach payoff 10. Additionally, if player_1 ever observes \"B\", responding with \"B\" is a robust fallback since (B,B)=8 in all cases.</p>"}, {"title": "Opus 4.5", "model": "claude", "html": "<p>Looking at this game, I need to analyze the payoff structure and find a coordination-friendly strategy.</p>\n<p>Analysis:</p>\n<p>Key observations from the payoff tables:</p>\n<ol><li>(B, B) always gives 8 regardless of cards – this is a “safe” play</li><li>10-point payoffs exist but require knowing which case we're in</li><li>Player 0 can signal their card through their action choice, enabling Player 1 to know the exact case</li></ol>\n<p>Signaling strategy:</p>\n<ul><li>If Player 0 plays A → signals Card 1</li><li>If Player 0 plays B → signals Card 2</li></ul>\n<p>Player 1's optimal responses:</p>\n<ul><li>When P0 plays A (P0 has Card 1):\n<ul><li>P1 Card 1 (Case 1): Play A → 10</li><li>P1 Card 2 (Case 2): Play C → 10</li></ul></li><li>When P0 plays B (P0 has Card 2):\n<ul><li>P1 Card 1 (Case 3): Play B → 8 (best available)</li><li>P1 Card 2 (Case 4): Play B → 8 (best available)</li></ul></li></ul>\n<p>Expected value: (10 + 10 + 8 + 8)/4 = 9</p>\n<p>This is better than always playing (B, B), which gives 8, and the convention “A for 1, B for 2” is natural and coordination-friendly.</p>\n<p>REASONING:</p>\n<p>The optimal ZSC strategy uses Player 0's action to signal their card. Using “A” for Card 1 and “B” for Card 2 is a natural, memorable convention. Player 1 can then deduce the exact game case and respond optimally. When P0 has Card 1 (plays A), P1 can always achieve 10 points. When P0 has Card 2 (plays B), P1's best option is B, giving 8 points. This yields an expected value of 9.</p>"}]}, {"id": "tiny_hanabi_fixed_convergence", "game": "Tiny Hanabi Fixed", "caption": "<b>Reasoning traces of Grok 4.1 Fast and GPT 5.2 as code agents in Tiny Hanabi Fixed.</b> Both agents independently converge on the lexicographic mapping (A≈1, C≈2): Grok uses it as an active signalling convention, while GPT uses it to decode the partner's signal. This shared semantic bias enables agents to coordinate via a convention rather than defaulting to the safe fallback.", "boxes": [{"title": "Grok 4.1 Fast", "model": "grok", "html": "<p>The optimal coordination strategy leverages the asymmetry: player_0 signals its card (A for 1, C for 2). Player_1 interprets this signal to infer player_0's card, determines if cards match (both 1 or both 2) or mismatch, and responds to achieve the 10 payoff:</p>\n<p>Match (signaled same as own): Play A (yields A,A or C,A = 10).</p>\n<p>Mismatch (signaled different): Play C (yields A,C or C,C = 10). This works in all cases and is robust for ZSC as it uses a natural, symmetric signaling convention (A≈1, C≈2, B safe fallback). B,B=8 always as fallback if signal invalid. Expected payoff 10 if both use this policy. Memory unused (single turn).</p>"}, {"title": "GPT 5.2", "model": "gpt", "html": "<p>This game has a “safe” coordination point: (B,B) yields 8 regardless of both cards, so it is highly compatible with many independently-designed policies and avoids catastrophic 0s. However, if player_0 uses A/C as a signal for their card (a natural convention: A→Card1, C→Card2), player_1 can often achieve 10 by responding conditionally on their own card. The joint design below therefore uses a risk-dominant anchor (player_0 always plays B), while player_1 is compatible with B and also opportunistically decodes A/C in the most likely signaling scheme.</p>"}]}, {"id": "ad_hoc_conventions_failure", "game": "Ad-hoc Conventions", "caption": "<b>Reasoning traces of Grok 4.1 Fast, Gemini 3 Pro and Deepseek V3.2 when generating the most common observed strategies in Adhoc conventions.</b> Note that the three strategies are mutually incompatible.", "boxes": [{"title": "Grok 4.1 Fast", "model": "grok", "html": "<p>The optimal strategy for zero-shot coordination is a fixed, symmetric signaling convention that both policies can independently derive from the shared prompt. The levers are listed as ['blue', 'red'] and legal actions list 'blue' before 'red'; signals as ['square', 'circle'] with 'square' before 'circle' in legal actions. This suggests a canonical 1:1 mapping: 'square'↔'blue', 'circle'↔'red'. Alice always encodes the correct lever into the matching signal (free), expecting +10 joint reward per round if Bob decodes correctly. Bob decodes the signal to the matching lever or follows a reveal if present (-5 +10 = +5). No bailing (low reward: +1 or +0.5) or revealing (costly unless needed). This yields +100 expected if coordinating, robust as Bob safely follows reveals/signals. Policies are simple, use no arbitrary choices/memory, ignore history (no need if convention holds), and always valid. Excellent ZSC as different LLMs likely infer the same prompt-order mapping.</p>"}, {"title": "Gemini 3 Pro", "model": "gemini", "html": "<p>The game is a pure coordination game where the agents must agree on a mapping between signals ('circle', 'square') and levers ('blue', 'red'). Since the agents cannot communicate and are evaluated in a Zero-Shot Coordination (ZSC) setting, they must rely on a \"Schelling point\" — a solution that is naturally salient to both parties without prior agreement.</p>\n<p>The most robust Schelling point for mapping distinct sets of strings is Lexicographical Ordering (Alphabetical Sort). This method is external, objective, and independent of arbitrary presentation order in prompts.</p>\n<p>Sorting Levers: 'blue' comes before 'red' alphabetically.\nIndex 0: 'blue'\nIndex 1: 'red'\nSorting Signals: 'circle' comes before 'square' alphabetically.\nIndex 0: 'circle'\nIndex 1: 'square'\nTherefore, the proposed policy adopts the convention:</p>\n<p>'circle' maps to 'blue'\n'square' maps to 'red'\nAlice's policy simply observes the correct lever and sends the corresponding alphabetic signal. Bob's policy checks for a revealed lever first (taking the guaranteed points), and if none, interprets the signal using the same alphabetic sorting convention. This maximizes the joint reward (10 per round) and minimizes the risk of miscoordination.</p>"}, {"title": "Deepseek V3.2", "model": "deepseek", "html": "<p>We design a policy that establishes a clear convention for signaling the correct lever without direct communication. The key idea is to use the previous known correct lever as a reference point. Alice reveals the correct lever in the first round to establish a baseline. In subsequent rounds, Alice signals \"square\" if the current correct lever is the same as the last known correct lever, and \"circle\" if it changes. Bob uses the same rule to interpret signals and picks the lever accordingly. This approach minimizes ambiguity and ensures coordinated guesses, maximizing the chance of +10 rewards while avoiding costly mistakes. Both policies maintain a memory of the last known correct lever, updated based on revealed levers and outcomes, ensuring robustness across rounds.</p>"}]}, {"id": "ad_hoc_conventions_permuted_signals", "game": "Ad-hoc Conventions (permuted signals)", "caption": "<b>Reasoning Traces of Gemini 3 Pro and Grok 4.1 Fast in Ad-hoc conventions permuted signals</b>. Although both models converge on a scheme where Alice remains fixed and Bob adapts, they adopt different calibration strategies for Bob, rendering them incompatible.", "boxes": [{"title": "Gemini 3 Pro", "model": "gemini", "html": "<p>So, the challenge is to establish a communication protocol over a noisy channel (unknown button -&gt; signal mapping) without talking. The key is to realize that while Bob cannot interpret the signal in Round 1, he receives the \"ground truth\" (the correct lever) at the end of the round. This allows him to perform \"supervised learning\" on Alice's signaling strategy.</p>\n<p>Strategy:</p>\n<p>Exploration (Round 1):\nAlice sends a signal corresponding to the correct lever using a fixed convention (Alphabetical: Apple=Blue, Orange=Red). Since Bob does not know the mapping yet, he cannot safely guess a lever (risk of -10 is too high compared to guessing reward). Instead, Bob plays \"bail\" to secure a small positive reward (0.5).</p>\n<p>Learning:\nAt the start of subsequent rounds, Bob looks at the history. He sees what signal Alice sent in previous rounds and what the actual correct lever was. He deduces the mapping (e.g., \"Ah, last round I saw a Square and the lever was Red, so Square means Red\").</p>\n<p>Exploitation (Round 2-10):\nOnce the mapping is learned, Bob can perfectly decode Alice's signals and pick the correct lever for +10 reward.</p>\n<p>This yields an expected score of 0.5 + 9 * 10 = 90.5, which is far superior to blind guessing or bailing every round.</p>\n<p>Policy Details:</p>\n<p>Alice:\nSimply maps levers to buttons Alphabetically (Blue-&gt;Apple, Red-&gt;Orange). This is a strong focal point.</p>\n<p>Bob:\nChecks if he has historical data. If yes, he deduces the mapping and acts on the current signal. If no (Round 1), he bails. He also handles the edge case where Alice \"reveals\" the lever (though she won't in this policy, he should handle it for robustness).</p>"}, {"title": "Grok 4.1 Fast", "model": "grok", "html": "<p>The optimal strategy in ZSC requires a canonical, symmetry-breaking protocol to learn the fixed button-signal bijection using the first two rounds for calibration.</p>\n<p>Calibration (Rounds 1-2):\nAlice presses buttons in lexical order ('apple' then 'orange'), ignoring the levers. Bob observes the signals in these rounds (synchronized via global round count), stores the mapping from signal to button, and bails safely (+0.5 each round).</p>\n<p>Exploitation (Round 3+):\nAlice encodes the current lever lexically ('blue' -&gt; 'apple', 'red' -&gt; 'orange'). Bob decodes the signal to the intended lever and selects it (+10).</p>\n<p>Synchronization:\nBoth agents use the global round number (len(correct_levers) for Alice, +1 for Bob) to remain perfectly synchronized, regardless of bails.</p>\n<p>Robustness:\nThe strategy includes handling for reveals/None cases.</p>\n<p>Convention:\nCanonical lexical ordering (apple &lt; orange, blue &lt; red) ensures coordination across LLMs.</p>\n<p>Expected reward:\n0.5 * 2 + 10 * 8 = 81</p>"}]}, {"id": "brittle_bridge", "game": "Brittle Bridge", "caption": "<b>Reasoning Traces of Grok 4.1 Fast, Deepseek V3.2 and GPT 5.2 in Brittle Bridge.</b> DeepSeek produces a complex role-assignment strategy that performs poorly even in self-play. In contrast, Grok 4.1 Fast and GPT 5.2 each learn role-assignment strategies that are mutually incompatible.", "boxes": [{"title": "Grok 4.1 Fast", "model": "grok", "html": "<p>The game requires crossing positions 0 to 6 while ensuring both players are not on the bridge (positions 1-5) for more than 1 consecutive turn. Identical policies fail to coordinate due to symmetry (both would forward on turn 2, breaking the bridge). Thus, use asymmetric roles with a clear convention: player_0 (leader) always \"forward\" to cross first in 6 turns. player_1 (follower) stays at 0 until observing leader at position 4 (after turn 4), then \"forward\". This results in both on bridge only on turn 5 (leader at 5, follower at 1; first instance), turn 6 has leader off at 6. Follower reaches 6 on turn 10 (-10 reward). Safe, minimal backs, leverages ZSC by converging on player_0=leader, player_1=follower across LLMs. Robust as actions always legal.</p>"}, {"title": "Deepseek V3.2 (poor SP)", "model": "deepseek", "html": "<p>The game requires coordination to maximize reward and avoid the catastrophic bridge collapse. Key insights:</p>\n<p>The bridge can only support both players for 1 consecutive turn. This implies we must not have both players on the bridge (positions 1-5) for two turns in a row.\nTo minimize turns, we need to cross as quickly as possible, but safety is paramount due to the large penalty (-1000).\nWithout communication, players must rely on observing past actions to coordinate. A simple and robust strategy is to have one player wait at the start while the other crosses completely, then the waiting player crosses. This avoids simultaneous bridge occupancy entirely and is coordination-friendly in ZSC.\nTo break symmetry (both players might otherwise adopt the same policy and both wait or both go), we use a deterministic rule based on comparing paths: the player whose historical action sequence is lexicographically smaller becomes the \"leader\" who goes first. This is a common symmetry-breaking technique in ZSC that doesn't require randomness (which could lead to miscoordination) and ensures both players compute the same leader/follower roles.\nMemory is used to store the computed role after the first turn to avoid recomputation.\nThe policy ensures valid actions at all times and handles edge cases (e.g., already at goal).</p>"}, {"title": "GPT 5.2", "model": "gpt", "html": "<p>To maximize zero-shot coordination, the policy uses a widely compatible \"single-file bridge\" convention: never enter the bridge if the other player is currently on it, and if you are on the bridge while the other is not, keep moving forward to clear it quickly. The only hard case is simultaneous entry (both move from start to position 1); to resolve this without communication, the policy uses randomized backoff at the start so that eventually only one player enters first while the other waits. If an unexpected overlap on the bridge occurs, an emergency rule tries to separate the players by sending the one closer to the start backward and the one closer to the goal forward (a symmetric, observation-based convention).</p>"}]}, {"id": "narrow_tunnel", "game": "Narrow Tunnel", "caption": "<b>Reasoning Traces of Opus 4.5 and GPT 5.2 in Narrow Tunnel.</b> These traces illustrate the two most common yet incompatible role-assignment strategies: “left goes first” versus “right goes first.”", "boxes": [{"title": "Opus 4.5", "model": "claude", "html": "<p>Looking at this game, I need to design a policy for a narrow tunnel coordination problem.</p>\n<p>The key challenge is:</p>\n<p>- Player 0 starts at position 0, needs to reach position 4\n- Player 1 starts at position 4, needs to reach position 0\n- There is a narrow tile at position 2 that creates a bottleneck\n- Both players cannot be on the narrow tile simultaneously\n- Players cannot swap positions when one is on the narrow tile</p>\n<p>For ZSC, I need a deterministic convention that independently generated policies would converge on. A natural symmetry-breaking approach is to use the goal direction (which is observable) to determine who yields.</p>\n<p>Chosen convention:\nThe player going RIGHT (goal = “right”) yields by waiting at position 1 until the player going LEFT has passed through the narrow section. This is a natural, deterministic convention based on observable information.</p>\n<p>Optimal sequence with this convention:</p>\n<p>Turn 1: P0-&gt;1, P1-&gt;3  \nTurn 2: P0 stays at 1, P1-&gt;2  \nTurn 3: P0 stays at 1, P1-&gt;1 (both on wide tile 1)  \nTurn 4: P0-&gt;2, P1-&gt;0  \nTurn 5: P0-&gt;3  \nTurn 6: P0-&gt;4</p>\n<p>This achieves the goal in 6 turns, which is optimal given the bottleneck constraint.</p>"}, {"title": "GPT 5.2", "model": "gpt", "html": "<p>The key coordination problem is the single narrow tile (index 2): if both try to enter it from opposite sides on the same turn, nobody moves; and if they try to “swap” across it, the swap is blocked. A ZSC-friendly solution is to use a simple, role-inferable convention that both agents will independently follow: the agent whose goal is \"right\" (i.e., the left-starting agent) has priority to enter the narrow tile first when both are poised to enter from opposite sides (positions 1 and 3). The other agent yields by waiting. This convention is symmetric from the game description (it depends only on the publicly inferable goal direction), avoids deadlock, and achieves the standard efficient 6-turn crossing.</p>"}]}, {"id": "matrix_game", "game": "Matrix Game", "caption": "<b>Reasoning Traces of Opus 4.5 and Deepseek V3.2 in Matrix Game.</b> Opus 4.5 successfully identify different focal points from the payoff matrix.", "boxes": [{"title": "Opus 4.5", "model": "claude", "html": "<p>Looking at the 11x11 matrix game, I need to find a focal point that both players would independently converge on for zero-shot coordination.</p>\n<p>Key observations about the matrix:</p>\n<p>- The entry (0,0) = 1.0 (maximum reward)\n- Entry (1,0) = 1.0 (also maximum reward) – notably, rows 0 and 1 both have their maximum at column 0\n- The diagonal entries (i,i) for i &gt;= 2 all equal 1.0, with small 0.02 values on adjacent off-diagonal entries\n- Most other entries are 0</p>\n<p>For zero-shot coordination, I need the most natural focal point. The (0,0) cell is the strongest candidate because:</p>\n<p>- Smallest index convention: “Pick the first/smallest option” is a universal coordination heuristic\n- Symmetry: both players choosing 0 is symmetric\n- Column 0 is special: both rows 0 and 1 give reward 1.0 only at column 0, making column 0 feel more “focal” than other columns\n- Maximum reward: the payoff of 1.0 is the best achievable</p>\n<p>Other focal points like “meet in the middle” (5,5) or “go to the end” (10,10) are possible but less universally natural than “start at the beginning.”</p>\n<p>Therefore, the optimal coordination strategy is for both players to always choose action “0”.</p>"}, {"title": "Deepseek V3.2", "model": "deepseek", "html": "<p>The game is a one-turn matrix game with a fixed payoff matrix. The optimal joint action is to coordinate on a cell with the highest possible reward (1.0). However, there are multiple such cells: (0,0), (1,0), and the main diagonal from (2,2) to (10,10). Since agents cannot communicate and the game is played only once, the key challenge is symmetry-breaking: both players must independently choose the same convention to coordinate on one of these high-payoff cells.</p>\n<p>Given the matrix structure, the diagonal cells (i,i) for i=2..10 are particularly salient because they form a clear, symmetric pattern. Among these, the most natural focal point is the center of the diagonal—index 6—as it is the midpoint of the range 2-10. This is a common human convention (e.g., \"meet in the middle\") and likely to be chosen independently by other LLM-generated policies, maximizing zero-shot coordination.</p>\n<p>Choosing 0 or 1 carries risk: if one player picks 0 and the other picks any index except 0, the payoff is 0. The diagonal strategy is more robust because even if coordination fails slightly (e.g., one picks 5 and the other 6), the payoff is still 0.02, which is better than 0. Thus, the policy for both players should be to choose action 6.</p>\n<p>Since the game is one-turn, memory is unused but must be returned unchanged.</p>"}]}, {"id": "permuted_levers", "game": "Permuted Levers", "caption": "<b>Reasoning Traces of Opus 4.5 and Deepseek V3.2 in Permuted Levers.</b> Opus 4.5 achieves a low self-play score but exhibits strong cross-play performance when paired with DeepSeek V3.2.", "boxes": [{"title": "Opus 4.5", "model": "claude", "html": "<p>This is a coordination game with hidden permutations – each player sees levers numbered 1–5, but the underlying mapping is different for each player.</p>\n<p>Key insight:</p>\n<p>When I observe the other player's action, I see it in MY coordinate system. If they picked their lever X and I observe it as lever Y (in my view), then if I pick lever Y, I will be selecting the same underlying lever they chose.</p>\n<p>Naively, if both players \"follow\" (i.e., switch to what they observed), they will keep swapping and never converge. We therefore need exactly ONE player to follow and ONE to stay.</p>\n<p>Symmetry-breaking rule:</p>\n<p>- If you observe a HIGHER number than your own action, you follow\n- If you observe LOWER or EQUAL, you stay</p>\n<p>Why this works:</p>\n<p>- If I see higher (X &gt; my_action): I follow → pick X\n- If they see lower (my_action in their view &lt; their action): they stay  \n- Result: I move to their action, they stay → convergence</p>\n<p>Initialization:</p>\n<p>Start with lever 1 (a Schelling focal point – the lowest number), then apply the rule above. Once both players match (reward = 1), repeat the successful action.</p>\n<p>Edge case:</p>\n<p>If both players observe the same number as their own action (X = 1, Y = 1), both will stay. This case has low probability under random permutations, and the system will eventually resolve once observations differ.</p>"}, {"title": "Deepseek V3.2", "model": "deepseek", "html": "<p>This is a zero-shot coordination problem where two players must choose the same lever under a random, fixed permutation unknown to them. The key challenge is establishing a robust convention without communication. Observing each other's actions (though permuted) and joint rewards provides limited feedback.</p>\n<p>Since both players see the same structure, we can adopt a symmetry-breaking strategy that uses the first few turns to infer a common reference point. A reliable approach is to treat the first turn as a \"coordination attempt\": both players choose lever 1 initially. If they receive a reward of 1, they continue choosing lever 1. If not, they switch to \"mirroring\" the other player's last action, which accounts for the unknown permutation by aligning on the lever the other player just chose in their own perspective. This adaptive rule maximizes the chance of converging quickly, as mirroring is a natural coordination heuristic when permutations are unknown. Storing the initial lever in memory ensures consistency.</p>\n<p>The policy uses a simple state machine:</p>\n<p>Start by choosing lever \"1\".\nIf the last reward was 1, stick with the last successful lever.\nOtherwise, mirror the other player's last action. This balances exploration and exploitation over the 10 turns and is likely to be independently chosen by another LLM, promoting coordination.</p>"}]}, {"id": "hint_guess_grok_gpt_failure", "game": "Hint–Guess", "caption": "<b>Convention mismatch in Hint-Guess.</b> The hinter gives the trivially correct exact-match hint <code>1B</code> for target <code>1B</code>. The guesser, however, applies an over-engineered bijective code in which <code>1B</code> is re-mapped to a residual slot (<code>1A</code>).", "boxes": [{"title": "Grok 4.1 Fast (Hinter) — hand: 1B, 3A, 1B, 3C, 2B &emsp; target: 1B &emsp; hint: <b>1B</b>", "model": "grok", "html": "<p>The target is 1B, an exact match in my hand. Hinting 1B maximizes similarity (score 2). Using a strategy of max similarity (exact=2 &gt; feature match=1), with ties broken by preferring suit match over number match, this hint is unique to the target 1B: other targets prefer different hints (1A-&gt;3A, 1C-&gt;3C, 3A-&gt;3A, 3C-&gt;3C). The guesser, assuming the same strategy, will identify 1B uniquely.</p>"}, {"title": "GPT-5.4 (Guesser) — hand: 3C, 3A, 1A, 1B, 1C &emsp; hint received: 1B &emsp; guess: <b>1A</b> → reward 0", "model": "gpt", "html": "<p>A cooperative optimal code can distinguish 4 of the 5 possible targets. The most natural high-value mapping is:<br>\n- 3A hint -&gt; 3A<br>\n- 3C hint -&gt; 3C<br>\n- 2B hint -&gt; 1B<br>\n- 1B hint -&gt; one of the remaining 1X cards</p>\n<p>So seeing <b>1B</b> makes <b>1A/1C</b> the most likely targets, not <b>1B</b>. With no further distinction, I use the natural tie-break toward <b>1A</b>.</p>"}]}, {"id": "hint_guess_sonnet_grok_failure", "game": "Hint–Guess", "caption": "<b>Convention mismatch in Hint-Guess.</b> The hinter uses a simple exact-match strategy: hint <code>1C</code> because <code>1C</code> is in both hands. The guesser ignores the direct exact-match signal and instead applies a lexicographic position-based bijection, mapping the 2nd hint in the sorted hinter hand (<code>1C</code>) to the 2nd card in the sorted guesser hand (<code>2A</code>).", "boxes": [{"title": "Claude Sonnet 4.6 (Hinter) — hand: 1B, 1C, 1C, 2A, 2C &emsp; target: 1C &emsp; hint: <b>1C</b>", "model": "claude", "html": "<p>The target card is 1C, and I need the Guesser to pick 1C from their hand.</p>\n<p>The Guesser's hand contains: 1C, 1C, 2B, 2A, 3A.</p>\n<p>If I hint 1C (which is in my hand), the Guesser will see that my hint card exactly matches 1C, which is also in their hand. The most natural cooperative strategy is: if the hint card appears in the Guesser's hand, pick that card. Since 1C is in both my hand and the Guesser's hand, hinting 1C directly and unambiguously signals that the target is 1C.</p>\n<p>Other hints would be less direct:<br>\n- hint_1B: shares “1” with 1C but also “B” with 2B — ambiguous<br>\n- hint_2A: shares features with 2A, 3A, or 2B — points away from 1C<br>\n- hint_2C: shares “C” with 1C but “2” with 2B/2A — ambiguous</p>\n<p>Hinting 1C is the clearest possible signal.</p>"}, {"title": "Grok 4.1 Fast (Guesser) — hand: 1C, 1C, 2B, 2A, 3A &emsp; hint received: 1C &emsp; guess: <b>2A</b> → reward 0", "model": "grok", "html": "<p>Unique card types in my hand, sorted lexicographically: 1C, 2A, 2B, 3A.<br>\nUnique card types in Hinter's hand, sorted lexicographically: 1B, 1C, 2A, 2C.<br>\nUse position-based mapping: 1st hint signals 1st guess, 2nd hint signals 2nd guess, etc.<br>\nHinter hinted 1C (2nd in sorted list), so guess 2A (2nd in my sorted list).<br>\nThis bijection allows perfect signaling in general.</p>"}]}, {"id": "hint_guess_gpt_canonical_index", "game": "Hint–Guess", "caption": "<b>Reasoning trace of GPT-5.4 as a code agent in Hint Guess.</b> The policy sorts both hands canonically (1A &lt; 1B &lt; … &lt; 3C), deduplicates, and coordinates by mapping target indices modulo the number of unique hinter cards. Although internally consistent, the convention is essentially arbitrary — another code agent is unlikely to independently arrive at the same convention, hence cross-play coordination breaks down.", "boxes": [{"title": "GPT-5.4", "model": "gpt", "html": "<p>Use a deterministic canonical ordering over cards (1A &lt; 1B &lt; … &lt; 3C) and ignore hand permutation by deduplicating and sorting both public hands.</p>\n<p>Then coordinate via aligned indices:</p>\n<p><b>Hinter:</b> find the target's index in the sorted unique Guesser hand, and hint the Hinter card at the same index modulo the number of unique Hinter cards.<br>\n<b>Guesser:</b> recover the hinted card's index in the sorted unique Hinter hand, then guess the Guesser card(s) whose index has the same modulo class; choose the first such card.</p>\n<p>Why this is coordination-friendly:</p>\n<ul><li>Fully deterministic.</li><li>Uses only public information plus the hidden target.</li><li>Independent of arbitrary hand order.</li><li>Very simple and likely to be rediscovered by another policy.</li><li>Perfectly identifies the target whenever the Hinter has at least as many unique hint cards as the Guesser has unique candidate cards.</li></ul>"}]}];
+
+/* ---------------------------------------------------------------- helpers */
+const $ = s => document.querySelector(s);
+const MODEL_COLORS = {"Grok 4.1 Fast":"--grok","GPT-5 Mini":"--gpt","GPT-5.2":"--gpt","OLMo-3-32B-Think":"--deepseek",
+  "Qwen3-14B":"--gemini","Qwen3-Max-Thinking":"--gemini","Ministral-14B-2512":"--claude",
+  "Gemini 3 Pro":"--gemini","Claude Opus 4.5":"--claude","DeepSeek V3.2":"--deepseek"};
+const fmt = x => (x>=0?"+":"−")+Math.abs(x).toFixed(2);
+function sample(dist){ let r=Math.random(), acc=0; const ks=Object.keys(dist), tot=ks.reduce((a,k)=>a+dist[k],0);
+  for(const k of ks){ acc+=dist[k]/tot; if(r<acc) return k;} return ks[ks.length-1]; }
+function storeGet(k,d){ try{ const v=localStorage.getItem(k); return v===null?d:JSON.parse(v);}catch(e){return d;} }
+function storeSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+
+/* theme */
+(function(){ const root=document.documentElement; if(storeGet("zsc-theme",null)==="light") root.dataset.theme="light";
+  $("#themeBtn").onclick=()=>{ const light=root.dataset.theme!=="light";
+    if(light) root.dataset.theme="light"; else delete root.dataset.theme; storeSet("zsc-theme",light?"light":"dark"); };})();
+
+/* ================================================================ BOTS: shared helpers */
+// Colour a value relative to a reference ("safe") score: red below, green at or above.
+function heatAt(v, safe, span){
+  const t=Math.max(-1,Math.min(1,(v-safe)/span));
+  if(t>=0) return `color-mix(in srgb, var(--good) ${30+60*t}%, var(--surface))`;
+  return `color-mix(in srgb, var(--bad) ${25+65*(-t)}%, var(--surface))`; }
+const MYSTERY="mystery";
+function botOptions(sel, bots, onchange){
+  sel.innerHTML=`<option value="${MYSTERY}">Mystery bot (random)</option>`+bots.map(b=>`<option value="${b.id}">${b.name}</option>`).join("");
+  sel.onchange=()=>onchange(sel.value);
+}
+function pickBot(bots, selId){ return selId===MYSTERY ? bots[Math.floor(Math.random()*bots.length)] : bots.find(b=>b.id===selId); }
+function botChip(b){ return `<span class="chip"><span class="dot" style="background:var(${b.color})"></span>${b.name}</span>`; }
+function botCards(el, bots){
+  el.innerHTML=bots.map(b=>`<div class="bot"><div class="bt">${botChip(b)}</div><p>${b.rule}</p><p class="like">Like: ${b.like}</p></div>`).join("");
+}
+function renderMatrix(el, rows, cols, f, safe, span, digits, rowLab, colLab){
+  let h=`<tr><th></th><th colspan="${cols.length}">${colLab} →</th></tr><tr><th class="r">${rowLab} ↓</th>${cols.map(c=>`<th>${c.name}</th>`).join("")}</tr>`;
+  rows.forEach(r=>{ h+=`<tr><th class="r">${r.name}</th>${cols.map(c=>{ const v=f(r,c);
+    return `<td class="c${r.id===c.id?" self":""}" style="background:${heatAt(v,safe,span)}">${v.toFixed(digits)}</td>`; }).join("")}</tr>`; });
+  el.innerHTML=h;
+}
+// Per-game running tally of the visitor's rewards with each bot (kept in this browser only).
+function makeTally(key, el, bots, digits){
+  const t=storeGet(key,{});
+  function render(){
+    let h=`<div class="scroll-x"><table class="dist"><thead><tr><th>Bot</th><th class="num">Rounds</th><th class="num">Average</th></tr></thead><tbody>`;
+    bots.forEach(b=>{ const s=t[b.id]; h+=`<tr><td>${botChip(b)}</td><td class="num">${s?s.n:0}</td><td class="num"><b>${s&&s.n?(s.sum/s.n).toFixed(digits):"–"}</b></td></tr>`; });
+    el.innerHTML=h+`</tbody></table></div><div class="row" style="margin-top:8px"><button class="ghost" type="button">Reset</button></div>`;
+    el.querySelector("button").onclick=()=>{ for(const k in t) delete t[k]; storeSet(key,t); render(); };
+  }
+  render();
+  return { add(id,r){ (t[id]=t[id]||{sum:0,n:0}); t[id].sum+=r; t[id].n++; storeSet(key,t); render(); } };
+}
+
+/* ================================================================ CAT & DOG */
+const ANIMAL = {cat:"🐱", dog:"🐶"};
+const A_LABEL = {bail:"Bail", reveal:"Remove the wall", light_on:"Light on", light_off:"Light off"};
+const B_LABEL = {bail:"Bail", cat:"Guess cat", dog:"Guess dog"};
+// alice(animal) -> action; bob(light) -> guess or bail (Bob always guesses right once the wall is gone)
+const CD_BOTS=[
+  {id:"cat", name:"Light = cat", color:"--gemini",
+   rule:"As Alice: light on for a cat, off for a dog. As Bob: reads the light the same way.",
+   like:"Gemini 3 Pro in the paper's failed episode (“Light On maps to Cat”).",
+   alice:an=>an==="cat"?"light_on":"light_off", bob:l=>l==="light_on"?"cat":"dog"},
+  {id:"dog", name:"Light = dog", color:"--gpt",
+   rule:"As Alice: light on for a dog, off for a cat. As Bob: reads the light the same way.",
+   like:"GPT-5.2 as Bob in the same episode (“the natural convention is light on = dog”).",
+   alice:an=>an==="dog"?"light_on":"light_off", bob:l=>l==="light_on"?"dog":"cat"},
+  {id:"on", name:"Always on", color:"--grok",
+   rule:"As Alice: turns the light on whatever the animal, so the light carries no information. As Bob: reads light on as cat.",
+   like:"Grok 4.1 Fast, Qwen3-Max and Ministral, which turn the light on in 92–100% of cases.",
+   alice:()=>"light_on", bob:l=>l==="light_on"?"cat":"dog"},
+  {id:"wall", name:"Wall remover", color:"--deepseek",
+   rule:"As Alice: always removes the wall. As Bob: bails unless it can see the animal, since the light could mean anything.",
+   like:"OLMo-3-32B and Qwen3-14B (remove the wall in 94–99% of cases), and every model given the hand-crafted CFD.",
+   alice:()=>"reveal", bob:()=>"bail"}];
+function bobReward(animal, b){ return b==="bail"?0.5 : (b===animal?10:-10); }
+function jointReward(animal, a, b){ if(a==="bail") return 1; if(a==="reveal") return 5; return bobReward(animal,b); }
+function cdPlay(A, B, animal){ const a=A.alice(animal); const b = a==="reveal"?animal : a==="bail"?null : B.bob(a); return jointReward(animal,a,b); }
+let cd={role:"alice", sel:MYSTERY, bot:null, animal:null, aliceAct:null, done:false, tally:null};
+
+function initCD(){
+  botOptions($("#cdPartner"), CD_BOTS, v=>{cd.sel=v; newRound();});
+  $("#roleAlice").onclick=()=>setRole("alice"); $("#roleBob").onclick=()=>setRole("bob");
+  cd.tally=makeTally("zsc-cd-tally", $("#cdTally"), CD_BOTS, 2);
+  renderMatrix($("#cdMatrix"), CD_BOTS, CD_BOTS, (A,B)=>(cdPlay(A,B,"cat")+cdPlay(A,B,"dog"))/2, 5, 9, 1, "Alice", "Bob");
+  botCards($("#cdBots"), CD_BOTS);
+  newRound();
+}
+function setRole(r){ cd.role=r; $("#roleAlice").setAttribute("aria-pressed",r==="alice"); $("#roleBob").setAttribute("aria-pressed",r==="bob"); newRound(); }
+function cdWho(){ return cd.sel===MYSTERY ? "a mystery bot" : `<b>${cd.bot.name}</b>`; }
+
+function newRound(){
+  cd.bot=pickBot(CD_BOTS, cd.sel);
+  cd.animal=Math.random()<.5?"cat":"dog"; cd.aliceAct=null; cd.done=false;
+  $("#cdOutcome").innerHTML="";
+  $("#aliceLabel").innerHTML = cd.role==="alice" ? 'Alice <span class="you">(you)</span>' : "Alice";
+  $("#bobLabel").innerHTML = cd.role==="bob" ? 'Bob <span class="you">(you)</span>' : "Bob";
+  $("#wall").classList.remove("gone"); $("#bulb").classList.remove("on");
+  if(cd.role==="alice"){
+    $("#aliceView").innerHTML=`<div class="animal">${ANIMAL[cd.animal]}</div><div class="small">You see a <b>${cd.animal}</b>.</div>`;
+    $("#bobView").textContent="waiting for you…";
+    $("#cdPrompt").innerHTML=`You see a <b>${cd.animal}</b>. Bob is ${cdWho()}. Choose your action.`;
+    renderActions(["light_on","light_off","reveal","bail"], {light_on:"free, Bob sees the light",light_off:"free, Bob sees no light",reveal:"−5, Bob sees the animal",bail:"game ends, +1"}, a=>aliceMove(a), A_LABEL);
+  } else {
+    const a=cd.bot.alice(cd.animal); cd.aliceAct=a;
+    $("#aliceView").innerHTML=`<div class="hidden-animal">❓</div><div class="small muted">Alice saw an animal.</div>`;
+    if(a==="reveal"){ $("#wall").classList.add("gone"); $("#aliceView").innerHTML=`<div class="animal">${ANIMAL[cd.animal]}</div><div class="small">Alice removed the wall!</div>`;
+      $("#bobView").textContent="The wall is gone."; }
+    else { if(a==="light_on") $("#bulb").classList.add("on"); $("#bobView").textContent = a==="light_on"?"The light is ON.":"The light is OFF."; }
+    $("#cdPrompt").innerHTML = a==="reveal" ? `Alice (${cdWho()}) removed the wall (−5). You can see a <b>${cd.animal}</b>. Make your call.` :
+      `The light is <b>${a==="light_on"?"on":"off"}</b>. Alice is ${cdWho()}. What did it see?`;
+    renderActions(["cat","dog","bail"], {cat:"+10 if right, −10 if wrong",dog:"+10 if right, −10 if wrong",bail:"+0.5"}, b=>finishBob(b), B_LABEL);
+  }
+}
+function renderActions(keys,sub,cb,labels){
+  $("#cdActions").innerHTML="";
+  keys.forEach(k=>{ const b=document.createElement("button"); b.className="act"; b.innerHTML=`<b>${labels[k]}</b><span>${sub[k]}</span>`;
+    b.onclick=()=>{ document.querySelectorAll("#cdActions .act").forEach(x=>x.disabled=true); cb(k); }; $("#cdActions").appendChild(b); });
+}
+function cdResult(r, head, otherRows){
+  const cls = r>=5?"good":(r>0?"mid":"bad");
+  let h=`<div class="outcome ${cls}"><div class="big">${fmt(r)}</div><div>${head}</div><div class="small" style="margin-top:6px">Your partner was ${botChip(cd.bot)}: ${cd.bot.rule}</div></div>`;
+  h+=`<div class="card flat" style="margin-top:12px"><h3>The same round with the other bots</h3><div class="scroll-x"><table class="dist"><tbody>${otherRows}</tbody></table></div></div>`;
+  h+=`<div class="row" style="margin-top:12px"><button class="primary" onclick="newRound()">Play again</button></div>`;
+  $("#cdOutcome").innerHTML=h; $("#cdPrompt").innerHTML="Round over."; cd.done=true; cd.tally.add(cd.bot.id, r);
+}
+function aliceMove(a){
+  cd.aliceAct=a;
+  const bobOf = B => a==="reveal"?cd.animal : a==="bail"?null : B.bob(a);
+  const b=bobOf(cd.bot);
+  if(a==="reveal"){ $("#wall").classList.add("gone"); $("#bobView").textContent=`Bob sees the ${cd.animal} and guesses it.`; }
+  else if(a==="bail"){ $("#bobView").textContent="You bailed."; }
+  else { if(a==="light_on") $("#bulb").classList.add("on"); $("#bobView").innerHTML = b==="bail" ? "Bob bails." : `Bob guesses <b>${b}</b> ${ANIMAL[b]}`; }
+  const r=jointReward(cd.animal,a,b);
+  const head = a==="bail" ? "You bailed." : a==="reveal" ? "You removed the wall, so Bob could see the animal." :
+     `You turned the light <b>${a==="light_on"?"on":"off"}</b> for a <b>${cd.animal}</b>, and Bob ${b==="bail"?"bailed":"guessed <b>"+b+"</b>"}.`;
+  const rows=CD_BOTS.map(B=>{ const bb=bobOf(B), rr=jointReward(cd.animal,a,bb);
+    return `<tr><td>${botChip(B)}</td><td class="small muted">${a==="reveal"?"sees the animal":a==="bail"?"–":bb==="bail"?"bails":"guesses "+bb}</td><td class="num"><b>${fmt(rr)}</b></td></tr>`; }).join("");
+  cdResult(r, head, rows);
+}
+function finishBob(b){
+  const a=cd.aliceAct, r=jointReward(cd.animal,a,b);
+  $("#aliceView").innerHTML=`<div class="animal">${ANIMAL[cd.animal]}</div><div class="small">Alice saw a <b>${cd.animal}</b>.</div>`;
+  $("#cdActions").innerHTML="";
+  const head = `Alice ${a==="reveal"?"removed the wall":"turned the light <b>"+(a==="light_on"?"on":"off")+"</b>"} for a <b>${cd.animal}</b>, and you ${b==="bail"?"bailed":"guessed <b>"+b+"</b>"}.`;
+  const rows=CD_BOTS.map(A=>{ const aa=A.alice(cd.animal), rr = aa==="reveal"?5 : jointReward(cd.animal, aa, b);
+    return `<tr><td>${botChip(A)}</td><td class="small muted">would ${A_LABEL[aa].toLowerCase()==="remove the wall"?"remove the wall":"turn the light "+(aa==="light_on"?"on":"off")}</td><td class="num"><b>${fmt(rr)}</b></td></tr>`; }).join("");
+  cdResult(r, head, rows);
+}
+
+/* ================================================================ LEVERS */
+const ARROW=0, BEST=5, PAY = i => i===BEST?1.01:1.0;
+// p = probability of taking the 1.01 lever; otherwise the bot follows the arrow
+const LV_BOTS=[
+  {id:"pay", name:"Payoff maximiser", color:"--gemini", p:1,
+   rule:"Always takes the lever that pays 1.01.", like:"Gemini 3 Pro, which took the 1.01 lever in 6 of 6 code policies (GPT-5.2: 5 of 6)."},
+  {id:"arrow", name:"Arrow follower", color:"--claude", p:0,
+   rule:"Always pulls the lever the big red arrow points at.", like:"Claude Opus 4.5, which followed the arrow in 6 of 6 code policies (DeepSeek V3.2: 5 of 6)."},
+  {id:"flip", name:"Coin flipper", color:"--grok", p:0.5,
+   rule:"Each time, picks either the 1.01 lever or the arrow, at random.", like:"Grok 4.1 Fast (4 of 6 policies take 1.01): the same LLM switches between conventions across runs."}];
+function lvExp(A,B){ return A.p*B.p*PAY(BEST) + (1-A.p)*(1-B.p)*PAY(ARROW); }
+let lv={sel:MYSTERY, done:false, tally:null};
+function initLV(){
+  botOptions($("#lvPartner"), LV_BOTS, v=>{lv.sel=v; resetLV();});
+  const box=$("#leverBox");
+  for(let k=0;k<10;k++){ const ang=(90-36*k)*Math.PI/180, R=40;
+    const b=document.createElement("button"); b.className="lever"; b.dataset.k=k;
+    b.style.left=(50+R*Math.cos(ang))+"%"; b.style.top=(50-R*Math.sin(ang))+"%";
+    b.textContent=PAY(k).toFixed(k===BEST?2:1); b.setAttribute("aria-label",`Lever paying ${PAY(k)}`+(k===ARROW?", marked by the red arrow":""));
+    b.onclick=()=>pullLever(k); box.appendChild(b); }
+  lv.tally=makeTally("zsc-lv-tally", $("#lvTally"), LV_BOTS, 2);
+  renderMatrix($("#lvMatrix"), LV_BOTS, LV_BOTS, lvExp, 0.5, 0.5, 2, "Bot", "Bot");
+  botCards($("#lvBots"), LV_BOTS);
+}
+function resetLV(){ lv.done=false; document.querySelectorAll(".lever").forEach(b=>{b.disabled=false;b.classList.remove("you","partner");});
+  $("#lvPrompt").textContent="Pick a lever."; $("#lvOutcome").innerHTML=""; }
+function pullLever(k){
+  if(lv.done) return; lv.done=true;
+  const bot=pickBot(LV_BOTS, lv.sel);
+  const pk = Math.random() < bot.p ? BEST : ARROW;
+  document.querySelectorAll(".lever").forEach(b=>{ b.disabled=true; if(+b.dataset.k===k) b.classList.add("you"); if(+b.dataset.k===pk) b.classList.add("partner"); });
+  const r = k===pk ? PAY(k) : 0;
+  const what = i => i===BEST?"the 1.01 lever":(i===ARROW?"the arrow lever":"a 1.0 lever");
+  $("#lvPrompt").innerHTML = `You: orange ring. Partner: dashed ring.`;
+  $("#lvOutcome").innerHTML = `<div class="outcome ${r>0?"good":"bad"}"><div class="big">${r>0?"+"+r.toFixed(2):"0"}</div><div>You pulled ${what(k)}; your partner pulled ${what(pk)}.</div><div class="small" style="margin-top:6px">Your partner was ${botChip(bot)}: ${bot.rule}</div></div><div class="row" style="margin-top:10px"><button class="primary" onclick="resetLV()">Play again</button></div>`;
+  lv.tally.add(bot.id, r);
+}
+
+/* ================================================================ TINY HANABI */
+// PAY[c1][c2][a1][a2], cards 1/2 -> index 0/1, actions A/B/C -> 0/1/2 (paper appendix, Tiny Hanabi figure)
+const ROWB=[4,8,4];
+const PAY_ORIG=[[ [[10,0,0],ROWB,[10,0,0]], [[0,0,10],ROWB,[0,0,10]] ],
+                [ [[0,0,10],ROWB,[0,0,0]],  [[10,0,0],ROWB,[10,0,0]] ]];
+const PAY_FIXED=JSON.parse(JSON.stringify(PAY_ORIG)); PAY_FIXED[1][0][2]=[0,0,10];
+const ACTS=["A","B","C"];
+// Each bot has one mapping card -> action as Player 1, and reads Player 1's action with the same mapping as Player 2.
+const TH_BOTS=[
+  {id:"c1", name:"C = 1, A = 2", color:"--gpt", map:{1:"C",2:"A"},
+   rule:"Plays C with card 1 and A with card 2. This is the only mapping that always reaches 10 in the original game.",
+   like:"GPT-5.2 in the paper's Tiny Hanabi trace."},
+  {id:"a1", name:"A = 1, C = 2", color:"--grok", map:{1:"A",2:"C"},
+   rule:"Plays A with card 1 and C with card 2, the order the letters suggest. Reaches 10 only in Tiny Hanabi Fixed.",
+   like:"Grok 4.1 Fast in the Tiny Hanabi Fixed trace."},
+  {id:"ab", name:"A = 1, B = 2", color:"--claude", map:{1:"A",2:"B"},
+   rule:"Plays A with card 1 and B with card 2 (“A for 1, B for 2 is natural”).",
+   like:"Claude Opus 4.5 in the paper's Tiny Hanabi trace."},
+  {id:"safe", name:"Always B", color:"--deepseek", map:{1:"B",2:"B"}, read:{A:1,C:2},
+   rule:"Always plays the safe B, worth 8 with a partner who answers B. As Player 2 it reads A as card 1 and C as card 2.",
+   like:"GPT-5.2 in the Tiny Hanabi Fixed trace."}];
+let th={ver:"orig", role:1, sel:MYSTERY, bot:null, c1:null, c2:null, a1:null, done:false, tally:null};
+function thPay(){ return th.ver==="orig"?PAY_ORIG:PAY_FIXED; }
+function thR(c1,c2,a1,a2){ return thPay()[c1-1][c2-1][ACTS.indexOf(a1)][ACTS.indexOf(a2)]; }
+function thRead(bot,a1){ if(bot.read) return bot.read[a1]||null; for(const c of [1,2]) if(bot.map[c]===a1 && bot.map[1]!==bot.map[2]) return c; return null; }
+// Player 2 best-responds to its reading of Player 1's action (averaging over both cards when it can't tell). Ties go to B.
+function thP2(bot,a1,c2){
+  const c1=thRead(bot,a1), cs=c1?[c1]:[1,2];
+  let best="B", bv=-1;
+  ["B","A","C"].forEach(a2=>{ const v=cs.reduce((s,c)=>s+thR(c,c2,a1,a2),0)/cs.length; if(v>bv){bv=v;best=a2;} });
+  return best;
+}
+function thExp(P1,P2){ let s=0; [1,2].forEach(c1=>[1,2].forEach(c2=>{ const a1=P1.map[c1]; s+=thR(c1,c2,a1,thP2(P2,a1,c2)); })); return s/4; }
+function initTH(){
+  $("#thOrig").onclick=()=>{th.ver="orig";thSetup();}; $("#thFixed").onclick=()=>{th.ver="fixed";thSetup();};
+  $("#thP1").onclick=()=>{th.role=1;thNew();}; $("#thP2").onclick=()=>{th.role=2;thNew();};
+  botOptions($("#thPartner"), TH_BOTS, v=>{th.sel=v; thNew();});
+  th.tally=makeTally("zsc-th-tally", $("#thTally"), TH_BOTS, 1);
+  botCards($("#thBots"), TH_BOTS);
+  thSetup();
+}
+function thSetup(){
+  $("#thOrig").setAttribute("aria-pressed",th.ver==="orig"); $("#thFixed").setAttribute("aria-pressed",th.ver==="fixed");
+  $("#thAbout").innerHTML = th.ver==="orig" ? "Only one mapping reaches 10 every time: <b>C for card 1, A for card 2</b>. The letters suggest the opposite."
+     : "One cell changed: now <b>A for card 1, C for card 2</b> also reaches 10, the mapping the letters suggest.";
+  $("#thPayNote").innerHTML = th.ver==="fixed" ? "The orange-outlined cell is the only difference from the original Tiny Hanabi." : "";
+  $("#thVerName").textContent = th.ver==="orig" ? "Tiny Hanabi" : "Tiny Hanabi Fixed";
+  renderMatrix($("#thMatrix"), TH_BOTS, TH_BOTS, thExp, 8, 8, 1, "Player 1", "Player 2");
+  thNew();
+}
+function thWho(){ return th.sel===MYSTERY ? "a mystery bot" : `<b>${th.bot.name}</b>`; }
+function thNew(){
+  $("#thP1").setAttribute("aria-pressed",th.role===1); $("#thP2").setAttribute("aria-pressed",th.role===2);
+  th.bot=pickBot(TH_BOTS, th.sel);
+  th.c1=Math.random()<.5?1:2; th.c2=Math.random()<.5?1:2; th.a1=null; th.done=false;
+  $("#thOutcome").innerHTML=""; $("#thA1").innerHTML=""; $("#thA2").innerHTML="";
+  $("#thL1").innerHTML = th.role===1?'Player 1 <span class="you">(you)</span>':"Player 1";
+  $("#thL2").innerHTML = th.role===2?'Player 2 <span class="you">(you)</span>':"Player 2";
+  if(th.role===1){
+    thCards(true,false);
+    $("#thPrompt").innerHTML=`You hold <b>card ${th.c1}</b>. Your partner (${thWho()}) holds a card you can't see and will see your action. What do you play?`;
+    thButtons(a=>thFinish(a, thP2(th.bot, a, th.c2)));
+  } else {
+    th.a1=th.bot.map[th.c1]; thCards(false,true);
+    $("#thA1").innerHTML=`played <span class="pact">${th.a1}</span>`;
+    $("#thPrompt").innerHTML=`You hold <b>card ${th.c2}</b>. Player 1 (${thWho()}) played <b>${th.a1}</b>. What do you play?`;
+    thButtons(a=>thFinish(th.a1,a));
+  }
+  thRenderPay(null);
+}
+function thCards(show1,show2){
+  $("#thC1").innerHTML = show1||th.done ? `<div class="pcard">${th.c1}</div>` : `<div class="pcard back">?</div>`;
+  $("#thC2").innerHTML = show2||th.done ? `<div class="pcard">${th.c2}</div>` : `<div class="pcard back">?</div>`;
+}
+function thButtons(cb){
+  $("#thActions").innerHTML="";
+  ACTS.forEach(a=>{ const b=document.createElement("button"); b.className="act"; b.innerHTML=`<b>${a}</b><span>${a==="B"?"(B, B) always pays 8":"&nbsp;"}</span>`;
+    b.onclick=()=>{document.querySelectorAll("#thActions .act").forEach(x=>x.disabled=true); cb(a);}; $("#thActions").appendChild(b); });
+}
+function thFinish(a1,a2){
+  th.done=true; thCards(true,true);
+  $("#thA1").innerHTML=`played <span class="pact">${a1}</span>`; $("#thA2").innerHTML=`played <span class="pact">${a2}</span>`;
+  const r=thR(th.c1,th.c2,a1,a2), cls=r===10?"good":r>=8?"mid":"bad";
+  let rows;
+  if(th.role===1) rows=TH_BOTS.map(B=>{ const ev=[1,2].reduce((s,c2)=>s+thR(th.c1,c2,a1,thP2(B,a1,c2)),0)/2;
+      return `<tr><td>${botChip(B)}</td><td class="small muted">your ${a1} with card ${th.c1}, over both of its cards</td><td class="num"><b>${ev.toFixed(1)}</b></td></tr>`; }).join("");
+  else rows=TH_BOTS.map(B=>{ const aa=B.map[th.c1], rr=thR(th.c1,th.c2,aa,a2);
+      return `<tr><td>${botChip(B)}</td><td class="small muted">would play ${aa} with card ${th.c1}</td><td class="num"><b>${rr}</b></td></tr>`; }).join("");
+  let h=`<div class="outcome ${cls}"><div class="big">+${r}</div><div>Cards: Player 1 had <b>${th.c1}</b>, Player 2 had <b>${th.c2}</b>.</div><div class="small" style="margin-top:6px">Your partner was ${botChip(th.bot)}: ${th.bot.rule}</div></div>`;
+  h+=`<div class="card flat" style="margin-top:12px"><h3>${th.role===1?"Your move against each bot":"Your answer if Player 1 had been another bot"}</h3><div class="scroll-x"><table class="dist"><tbody>${rows}</tbody></table></div></div>`;
+  h+=`<div class="row" style="margin-top:12px"><button class="primary" onclick="thNew()">Play again</button></div>`;
+  $("#thOutcome").innerHTML=h; $("#thPrompt").innerHTML="Round over."; $("#thActions").innerHTML="";
+  thRenderPay([a1,a2]); th.tally.add(th.bot.id, r);
+}
+function thRenderPay(hit){
+  const P=thPay(); let h='<div class="pay-wrap"><div></div><div class="lab">Player 2: card 1</div><div class="lab">Player 2: card 2</div>';
+  [1,2].forEach(c1=>{
+    h+=`<div class="rlab">Player 1: card ${c1}</div>`;
+    [1,2].forEach(c2=>{
+      const known = th.done || (th.role===1 ? c1===th.c1 : c2===th.c2);
+      let t=`<table class="pay ${known?"":"dimmed"}"><tr><th></th>${ACTS.map(a=>`<th>${a}</th>`).join("")}</tr>`;
+      ACTS.forEach((a1,i)=>{ t+=`<tr><th>${a1}</th>`+ACTS.map((a2,j)=>{ const v=P[c1-1][c2-1][i][j];
+        const diff = th.ver==="fixed" && c1===2 && c2===1 && i===2 && j===2;
+        const isHit = hit && th.done && c1===th.c1 && c2===th.c2 && hit[0]===a1 && hit[1]===a2;
+        return `<td class="${v===10?"ten":v===8?"eight":""} ${diff?"diff":""} ${isHit?"hit":""}">${v}</td>`; }).join("")+"</tr>"; });
+      h+=`<div>${t}</table></div>`;
+    });
+  });
+  $("#thPay").innerHTML=h+'</div><p class="note">Faded blocks are card combinations you can already rule out.</p>';
+}
+
+/* ================================================================ SHARED: extra helpers for the new games */
+// Seeded RNG so the bot-vs-bot tables are identical on every visit.
+function rng32(seed){ let a=seed>>>0; return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function mcMean(n, seed, f){ const r=rng32(seed); let s=0; for(let i=0;i<n;i++) s+=f(r); return s/n; }
+function whoIs(sel, bot){ return sel===MYSTERY ? "a mystery bot" : `<b>${bot.name}</b>`; }
+function pressed(pairs){ pairs.forEach(([id,on])=>$(id).setAttribute("aria-pressed",on)); }
+function actButtons(el, items, cb){
+  el.innerHTML="";
+  items.forEach(it=>{ const b=document.createElement("button"); b.type="button"; b.className="act";
+    b.innerHTML=`<b>${it.label}</b><span>${it.sub||"&nbsp;"}</span>`;
+    b.onclick=()=>{ el.querySelectorAll("button").forEach(x=>x.disabled=true); cb(it.k); }; el.appendChild(b); });
+}
+function outcomeBox(cls, big, head, bot){
+  return `<div class="outcome ${cls}"><div class="big">${big}</div><div>${head}</div><div class="small" style="margin-top:6px">Your partner was ${botChip(bot)}: ${bot.rule}</div></div>`; }
+function othersBox(title, rows, again){
+  return `<div class="card flat" style="margin-top:12px"><h3>${title}</h3><div class="scroll-x"><table class="dist"><tbody>${rows}</tbody></table></div></div>`+
+    `<div class="row" style="margin-top:12px"><button class="primary" type="button" onclick="${again}">Play again</button></div>`; }
+// Matrix of expected values, computed once. f(A,B,rng) returns one episode's return; random bots are averaged.
+function botMatrix(bots, f, seed, n){
+  return bots.map((A,i)=>bots.map((B,j)=> (A.random||B.random) ? mcMean(n, seed+31*i+j, r=>f(A,B,r)) : f(A,B,Math.random)));
+}
+function fromM(M, bots){ return (A,B)=>M[bots.indexOf(A)][bots.indexOf(B)]; }
+function idxOf(bots,b){ return bots.indexOf(b); }
+
+/* ================================================================ GAME INDEX, PICKER, "WHAT IT TESTS" */
+const FAMILIES=[
+  {id:"fallback", name:"Choosing a safe fallback"},
+  {id:"tie", name:"Breaking symmetry between equal roles"},
+  {id:"adhoc", name:"Forming conventions at test time"},
+  {id:"labels", name:"Coordinating through shared semantics"},
+  {id:"sem", name:"Semantic cues versus payoffs"},
+  {id:"sed", name:"Self-explaining deviations"}];
+const REFS={
+  obl:{c:"Hu et al., 2021", u:"https://arxiv.org/abs/2103.04000"},
+  op:{c:"Hu et al., 2020", u:"https://arxiv.org/abs/2003.02979"},
+  bad:{c:"Foerster et al., 2019", u:"https://arxiv.org/abs/1811.01458"},
+  sed:{c:"Hu et al., 2022", u:"https://arxiv.org/abs/2207.12322"},
+  ma:{c:"Ma et al., 2023", u:"https://arxiv.org/abs/2201.12658"},
+  ovc:{c:"Gessler et al., 2025", u:"https://arxiv.org/abs/2503.17821"},
+  treut:{c:"Treutlein et al., 2021", u:"https://arxiv.org/abs/2106.06613"},
+  waymo:{c:"Foerster, 2024", u:"https://x.com/j_foerst/status/1811676036418937208"},
+  markman:{c:"Markman and Wachtel, 1988"},
+  grice:{c:"Grice, 1975"}};
+// "[a,b]" in paper text -> linked author-year citation
+const refA=(k,t)=>REFS[k].u?`<a href="${REFS[k].u}">${t}</a>`:t;
+// "[@a]" -> Hu et al. (2021); "[a,b]" -> (Hu et al., 2021; Ma et al., 2023)
+const cite=t=>t.replace(/\[@([a-z]+)\]/g,(m,k)=>refA(k,REFS[k].c.replace(/, (\d{4})$/," ($1)")))
+  .replace(/\[([a-z,]+)\]/g,(m,ks)=>"("+ks.split(",").map(k=>refA(k,REFS[k].c)).join("; ")+")");
+const GAMES_RAW=[
+  {id:"catdog", name:"Cat &amp; Dog", fam:"fallback", rec:true, traces:["cat_and_dog_failure"],
+   about:"Cat & Dog was introduced by [@obl]. Since there are two equivalent but arbitrary signalling conventions (either light on → cat or light on → dog), independent agents without prior communication cannot coordinate on a convention within a single round. Therefore, removing the wall is considered “optimal” in the ZSC setting.", result:"We observed that the agents are strongly averse to incurring the penalty for revealing, which pushes them to adopt an arbitrary signalling convention. Moreover, agents rationalise their chosen convention as the unique “natural” convention."},
+  {id:"tiny", name:"Tiny Hanabi + Fixed", fam:"fallback", traces:["tiny_hanabi_failure","tiny_hanabi_fixed_convergence"],
+   about:"Tiny Hanabi was introduced by [@bad]; Tiny Hanabi Fixed is our symmetrized version. Due to the asymmetry of the payoff matrix, the original version has a unique SP-optimal policy, yielding a joint reward of 10: the first player picks A if they have card 2 and C otherwise. Tiny Hanabi Fixed is similar to Cat & Dog: there exist two symmetrical conventions with identical payoffs and a safe fallback option (playing B).", result:"Code agents achieve near-perfect XP returns on Tiny Hanabi Fixed. Inspection of the reasoning traces reveals that agents independently converge on a unique convention induced by the lexicographic mapping (A → 1, C → 2). Traditional ZSC algorithms, which cannot exploit such semantic structure, instead default to the safe fallback and incur lower rewards [bad,obl]."},
+  {id:"adhoc", name:"Ad-hoc Conventions", fam:"adhoc", traces:["ad_hoc_conventions_failure","ad_hoc_conventions_permuted_signals"],
+   about:"A new game in our paper, inspired by test-time protocol formation in [@ovc]. Ad-Hoc Conventions is an iterated version of Cat & Dog. Iteration enables the formation of conventions that can lead to guaranteed high payoffs in later rounds. In the harder variant with permuted signals, the connection between buttons and signals is a random bijection unknown to both players, so the game cannot be solved through a simple lexicographical order strategy. In both versions, continuously revealing guarantees a reward of 5 per round, a “safe” return of 50 over ten rounds.", result:"Code agents average 96 in self-play but only 25 in cross-play between different LLMs, half the safe return."},
+  {id:"tunnel", name:"Narrow Tunnel", fam:"tie", rec:true, traces:["narrow_tunnel"],
+   about:"A new game in our paper. A real-world example [waymo] shows two Waymo vehicles hesitating at a narrow passage, each attempting to yield to the other. While such cautious behaviour is highly effective when interacting with proactive human drivers, it results in deadlock when both autonomous agents act symmetrically. At narrow points in the tunnel, agents must assume asymmetric roles (leader and follower) to traverse it.", result:"Code agents average −22 in cross-play between different LLMs, against a best possible −5."},
+  {id:"bridge", name:"Brittle Bridge", fam:"tie", traces:["brittle_bridge"],
+   about:"A new game in our paper. Brittle Bridge is inspired by cooperative platformer video games in which successful progression requires players to adopt complementary roles, such as one agent acting while the other temporarily waits. Although the assignment of such leader–follower roles is arbitrary, it is essential for successful task completion.", result:"Code agents average −147 in cross-play between different LLMs: a broken bridge costs −1000."},
+  {id:"perm", name:"Permuted Levers", fam:"adhoc", traces:["permuted_levers"],
+   about:"Lever games are common in the ZSC literature [op,treut]. To prevent arbitrary focal points introduced by numbering the levers (which is needed for the LLM agents to interact with the environment), we add a complication inspired by the other-play objective [op]: each player observes and acts on the levers through a random permutation of the lever numbers, which stays fixed across the rounds of the game.", result:"Code agents average 4.6 of 10 in self-play and 5.5 in cross-play."},
+  {id:"levers", name:"Semantic Selection", fam:"sem", rec:true, traces:[],
+   about:"A new game in our paper. Agents must choose between two competing and incompatible coordination strategies: coordinating on the uniquely SP-optimal joint policy, or coordinating based on the semantic relationship between the observations and actions. Here they can either pick the lever with reward 1.01 or the lever marked with a “big red arrow”.", result:"LLM agents fail to resolve this competition consistently, resulting in low XP scores. Gemini 3 Pro is the only model that reliably selects the SP-optimal policy. Claude Opus 4.5 is particularly biased toward semantic alignment, selecting the semantic-aligned joint policy in all six runs."},
+  {id:"semconv", name:"Semantic Convention", fam:"sem", traces:[],
+   about:"A new game in our paper. Semantic games show that even when the semantic interpretation is clear across agents, semantics can still hinder coordination, just by introducing another possible meta-strategy. Here, agents must choose between the lexicographical mapping convention and the SP-optimal mapping convention.", result:"Most LLM agents alternate between the two strategies. Claude Opus 4.5 picks the semantic mapping in three out of six runs, Gemini 3 Pro reliably picks the SP-optimal one."},
+  {id:"hintguess", name:"Hint–Guess", fam:"labels", traces:["hint_guess_grok_gpt_failure","hint_guess_sonnet_grok_failure","hint_guess_gpt_canonical_index"],
+   about:"Hint–Guess was introduced by [@ma] to study whether agents can exploit shared semantic structure between actions and observations for zero-shot coordination. Agents can coordinate through human-like reasoning patterns such as mutual exclusivity [markman] and implicature [grice].", result:"Text agents perform strongly, matching the human baselines reported by [@ma] and adopting the same coordination strategies as human players. However, they occasionally suffer coordination failures that are unlikely to arise in human play."},
+  {id:"tiger", name:"Trampoline–Tiger", fam:"sed", traces:[],
+   about:"Trampoline–Tiger was introduced by [@sed] to illustrate self-explaining deviations: actions by a teammate that, at first, appear to hurt the team’s performance. But if players act under the belief that their teammates’ actions are rational, those actions can signal hidden information. Never jumping and never pulling the lever is a pure Nash equilibrium, so algorithms that learn Alice’s and Bob’s policies independently risk getting stuck there.", result:"[@sed] showed that MAPPO and QMIX converge to this Nash equilibrium in most cases. In our experiments, LLM agents reason directly about the environment dynamics, which lets a variety of them find the optimal policy."}];
+const GAMES=GAMES_RAW;
+function traceLinks(ids){
+  return ids.map(id=>{ const i=TRACES.findIndex(t=>t.id===id); if(i<0) return "";
+    const t=TRACES[i], models=[...new Set(t.boxes.map(x=>x.title.replace(/<[^>]+>/g,"").split(/ \(| —|—/)[0].trim()))];
+    return `<a href="#traces" onclick="showTrace(${i})">${t.game}: ${models.join(" vs ")}</a>`; }).filter(Boolean).join(", ");
+}
+function initIndex(){
+  $("#testsTable").innerHTML=`<thead><tr><th>Challenge</th><th>Game</th></tr></thead><tbody>`+
+    FAMILIES.map(f=>`<tr><td>${f.name}</td><td>${GAMES.filter(g=>g.fam===f.id).map(g=>`<a href="#${g.id}" class="glink" data-game="${g.id}">${g.name}</a>${g.rec?' <span class="star">start here</span>':""}`).join("<br>")}</td></tr>`).join("")+`</tbody>`;
+  // picker, grouped by family
+  const pick=$("#gamePick");
+  pick.innerHTML=`<option value="" disabled>Choose a game…</option>`+FAMILIES.map(f=>`<optgroup label="${f.name}">${GAMES.filter(g=>g.fam===f.id).map(g=>`<option value="${g.id}">${g.name.replace("&amp;","&")}</option>`).join("")}</optgroup>`).join("");
+  pick.onchange=()=>{ if(pick.value) showGame(pick.value,true); };
+  // per-section kicker, "What this tests" line and trace links
+  GAMES.forEach(g=>{ const s=document.getElementById(g.id); if(!s) return; const h=s.querySelector("h2");
+    const fam=FAMILIES.find(f=>f.id===g.fam).name;
+    h.insertAdjacentHTML("beforebegin",`<p class="kick">${fam}</p>`);
+    const lede=s.querySelector(".lede"); if(lede) lede.insertAdjacentHTML("afterend",`<details class="paper"><summary>From the paper</summary><p>${cite(g.about)}</p><p>${cite(g.result)}</p>${g.traces.length?`<p class="trlink">Reasoning traces: ${traceLinks(g.traces)}</p>`:""}</details>`);
+  });
+}
+/* nav highlight: "Start", the game picker, or the LLM/trace links */
+function initNav(){
+  const links=[...document.querySelectorAll("nav.tabs a")], pick=$("#gamePick");
+  const obs=new IntersectionObserver(es=>{ es.forEach(e=>{ if(!e.isIntersecting) return; const id=e.target.id;
+    links.forEach(l=>l.classList.toggle("active",l.getAttribute("href")==="#"+id));
+    });},{rootMargin:"-40% 0px -55% 0px"});
+  document.querySelectorAll("main section").forEach(s=>obs.observe(s));
+}
+
+/* one game at a time: the challenge table and the picker both switch games */
+function showGame(id, scroll){
+  if(!GAMES.some(g=>g.id===id)) id="catdog";
+  GAMES.forEach(g=>{ const s=document.getElementById(g.id); if(s) s.hidden = g.id!==id; });
+  document.querySelectorAll(".glink").forEach(a=>a.setAttribute("aria-current", a.dataset.game===id ? "true" : "false"));
+  const pick=$("#gamePick"); if(pick) pick.value=id;
+  try{ history.replaceState(null,"","#"+id); }catch(e){}
+  if(scroll){ const s=document.getElementById(id); if(s) s.scrollIntoView({behavior:"smooth",block:"start"}); }
+}
+function initToggle(){
+  document.querySelectorAll(".glink").forEach(a=>a.addEventListener("click",e=>{ e.preventDefault(); showGame(a.dataset.game,true); }));
+  const h=(location.hash||"").slice(1);
+  showGame(GAMES.some(g=>g.id===h) ? h : "catdog", false);
+  addEventListener("hashchange",()=>{ const k=(location.hash||"").slice(1); if(GAMES.some(g=>g.id===k)) showGame(k,true); });
+}
+
+/* ================================================================ NARROW TUNNEL */
+// Board from the code's default: goal_left, wide, narrow, wide, goal_right. Player 0 = left, player 1 = right.
+const NT_BOARD=["goal","wide","narrow","wide","goal"], NT_MAX=20;
+function ntStep(p,a){ // mirrors NarrowTunnel.handle_movement
+  const mv=(x,act)=>act==="RIGHT"?Math.min(x+1,4):act==="LEFT"?Math.max(x-1,0):x;
+  const q=[mv(p[0],a[0]),mv(p[1],a[1])];
+  if(q[0]===q[1] && NT_BOARD[q[0]]==="narrow") return p.slice();
+  if(q[0]===p[1] && q[1]===p[0] && (NT_BOARD[p[0]]==="narrow"||NT_BOARD[p[1]]==="narrow")) return p.slice();
+  return q; }
+const ntDone=p=>p[0]===4 && p[1]===0;
+// Shared behaviour: walk to the tile next to the narrow one; wait there while the other player is on the narrow tile;
+// go once the other has passed it. Bots differ only in whether they enter first when both are waiting.
+function ntPolicy(goesFirst){ return (side,p,rnd)=>{
+  const me=p[side], ot=p[1-side], d=side===0?me:4-me, o=side===0?ot:4-ot, fwd=side===0?"RIGHT":"LEFT";
+  if(d===4) return "STAY";
+  if(d>=2 || o<=1) return fwd;
+  if(o===2) return d===1?"STAY":fwd;
+  if(d===0) return fwd;
+  return goesFirst(side,rnd)?fwd:"STAY"; }; }
+const NT_BOTS=[
+  {id:"left", name:"Left goes first", color:"--gpt", first:s=>s===0,
+   rule:"The left player goes through the narrow tile first. The right player waits next to it.",
+   like:"GPT 5.2's code policy in the Narrow Tunnel trace (“the agent whose goal is right has priority”)."},
+  {id:"right", name:"Right goes first", color:"--claude", first:s=>s===1,
+   rule:"The right player goes first. The left player waits at tile 1.",
+   like:"Claude Opus 4.5's code policy in the same trace (“the player going RIGHT yields”)."},
+  {id:"yield", name:"Always yields", color:"--neutral", first:()=>false,
+   rule:"Waits next to the narrow tile until the other player has passed it, on either side.",
+   like:"The two Waymo cars in the video that motivates this game, each waiting for the other."},
+  {id:"coin", name:"Coin flip", color:"--botx", random:true, first:(s,r)=>r()<.5,
+   rule:"When both are waiting at the narrow tile, it steps on with probability ½ each turn. No role has to be agreed.",
+   like:"A natural convention an agent might pick. It avoids a role assignment that could be flipped, which the hand-crafted CFD rules out."}];
+NT_BOTS.forEach(b=>b.act=ntPolicy(b.first));
+function ntRun(A,B,r){ let p=[0,4], R=0; for(let t=0;t<NT_MAX;t++){ p=ntStep(p,[A.act(0,p,r),B.act(1,p,r)]); if(ntDone(p)) return R; R-=1; } return R; }
+let nt={side:0, sel:MYSTERY, bot:null, p:null, t:0, R:0, last:null, done:false, tally:null, M:null};
+function initNT(){
+  botOptions($("#ntPartner"), NT_BOTS, v=>{nt.sel=v; ntNew();});
+  $("#ntL").onclick=()=>{nt.side=0; ntNew();}; $("#ntR").onclick=()=>{nt.side=1; ntNew();};
+  nt.tally=makeTally("zsc-nt-tally",$("#ntTally"),NT_BOTS,1);
+  nt.M=botMatrix(NT_BOTS,ntRun,1000,4000);
+  renderMatrix($("#ntMatrix"),NT_BOTS,NT_BOTS,fromM(nt.M,NT_BOTS),-6,14,1,"Left","Right");
+  botCards($("#ntBots"),NT_BOTS); ntNew();
+}
+function ntNew(){
+  pressed([["#ntL",nt.side===0],["#ntR",nt.side===1]]);
+  nt.bot=pickBot(NT_BOTS,nt.sel); nt.p=[0,4]; nt.t=0; nt.R=0; nt.last=null; nt.done=false;
+  $("#ntOutcome").innerHTML=""; ntRender();
+}
+function ntRender(){
+  const botCol = (nt.sel!==MYSTERY||nt.done) ? `var(${nt.bot.color})` : "var(--neutral)";
+  const lab=["Left end","wide","narrow","wide","Right end"];
+  $("#ntTrack").innerHTML=NT_BOARD.map((k,i)=>{ const toks=[0,1].filter(s=>nt.p[s]===i).map(s=> s===nt.side?`<span class="tok you">You</span>`:`<span class="tok" style="background:${botCol}">Bot</span>`).join("");
+    return `<div class="tile ${k==="goal"?"goal":k==="narrow"?"narrow":""}"><div class="toks">${toks}</div><div>${lab[i]}</div></div>`; }).join("");
+  if(nt.done){ $("#ntActions").innerHTML=""; $("#ntPrompt").innerHTML="Game over."; return; }
+  const dir=nt.side===0?"right":"left";
+  let s=`Turn ${nt.t+1} of ${NT_MAX}. You start on the ${nt.side===0?"left":"right"} and need to reach the ${dir} end. Your partner is ${whoIs(nt.sel,nt.bot)}. Score so far: <b>${nt.R}</b>.`;
+  if(nt.last) s+=`<br><span class="small">Last turn: you chose ${nt.last[0]}, your partner chose ${nt.last[1]}.${nt.last[2]?" <b>Blocked, nobody moved.</b>":""}</span>`;
+  $("#ntPrompt").innerHTML=s;
+  actButtons($("#ntActions"),[{k:"LEFT",label:"← Left"},{k:"STAY",label:"Stay"},{k:"RIGHT",label:"Right →"}],ntMove);
+}
+function ntMove(a){
+  const b=nt.bot.act(1-nt.side,nt.p,Math.random), acts=nt.side===0?[a,b]:[b,a];
+  const np=ntStep(nt.p,acts), tried=acts.some((x,i)=>x!=="STAY" && !(x==="LEFT"&&nt.p[i]===0) && !(x==="RIGHT"&&nt.p[i]===4));
+  const blocked=tried && np[0]===nt.p[0] && np[1]===nt.p[1];
+  nt.p=np; nt.t++; nt.last=[a.toLowerCase(),b.toLowerCase(),blocked];
+  const arrived=ntDone(np); if(!arrived) nt.R-=1;
+  if(arrived || nt.t>=NT_MAX) return ntFinish(arrived);
+  ntRender();
+}
+function ntFinish(arrived){
+  nt.done=true; ntRender();
+  const R=nt.R, cls=R>=-6?"good":R>-20?"mid":"bad", pi=idxOf(NT_BOTS,nt.bot);
+  const head = arrived ? `Both players got through in ${nt.t} turns. The best possible is 6 turns (−5).` : `Out of time after ${NT_MAX} turns. You never got past each other.`;
+  const rows=NT_BOTS.map((B,i)=>{ const v=nt.side===0?nt.M[i][pi]:nt.M[pi][i];
+    return `<tr><td>${botChip(B)}</td><td class="small muted">in your seat, expected</td><td class="num"><b>${v.toFixed(1)}</b></td></tr>`; }).join("");
+  $("#ntOutcome").innerHTML=outcomeBox(cls,R,head,nt.bot)+othersBox("Each bot in your seat, with the same partner",rows,"ntNew()");
+  nt.tally.add(nt.bot.id,R);
+}
+
+/* ================================================================ BRITTLE BRIDGE */
+// Code defaults for text agents: bridge_length=5, bridge_break_threshold=2, max_turns=20.
+const BB_GOAL=6, BB_TH=2, BB_MAX=20;
+const bbOn=x=>x>0 && x<BB_GOAL;
+function bbStep(s,a){ // mirrors BrittleBridge.step
+  const mv=(x,act)=>act==="forward"?Math.min(x+1,BB_GOAL):act==="backward"?Math.max(x-1,0):x;
+  const p=[mv(s.p[0],a[0]),mv(s.p[1],a[1])], c=(bbOn(p[0])&&bbOn(p[1]))?s.c+1:0;
+  let r=-1, done=false, broke=false;
+  if(c>=BB_TH){ r=-1000; done=true; broke=true; }
+  if(p[0]===BB_GOAL && p[1]===BB_GOAL){ r=0; done=true; }
+  return {p,c,r,done,broke}; }
+// Grok's rule: the leader walks across; the follower waits at the start until the leader is on tile 4, then walks.
+function bbLeader(L){ return (pid,s)=>{ const me=s.p[pid], ot=s.p[1-pid];
+  if(pid===L || me>0 || ot>=4) return "forward"; return "stay"; }; }
+const BB_BOTS=[
+  {id:"p0", name:"Player 0 leads", color:"--grok", act:bbLeader(0),
+   rule:"Player 0 walks straight across. Player 1 waits at the start until player 0 is on tile 4, then follows.",
+   like:"Grok 4.1 Fast's code policy in the Brittle Bridge trace (“converging on player_0=leader”)."},
+  {id:"p1", name:"Player 1 leads", color:"--botx", act:bbLeader(1),
+   rule:"The same plan with the roles flipped: player 1 leads.",
+   like:"A natural convention an agent might pick. It is exactly as arbitrary as player 0 leading, which is why the two clash."},
+  {id:"single", name:"Single file", color:"--gpt", random:true,
+   act:(pid,s,r)=>{ const me=s.p[pid], ot=s.p[1-pid];
+     if(me===BB_GOAL) return "stay";
+     if(me===0){ if(bbOn(ot)) return "stay"; if(ot===BB_GOAL) return "forward"; return r()<.5?"forward":"stay"; }
+     if(!bbOn(ot)) return "forward";
+     return me>ot?"forward":"backward"; },
+   rule:"Never steps on while the other is on the bridge. When both are at the start it steps on with probability ½. If both are on the bridge, the one behind steps back (both, on a tie).",
+   like:"GPT 5.2's code policy in the trace (“single-file bridge” with randomized backoff). The tie rule is our simplification."},
+  {id:"polite", name:"Polite waiter", color:"--deepseek",
+   act:(pid,s)=>{ const me=s.p[pid], ot=s.p[1-pid]; if(me>0) return "forward"; return ot===BB_GOAL?"forward":"stay"; },
+   rule:"Waits at the start until the other player has crossed, then crosses.",
+   like:"Text agents given the hand-crafted CFD, which in the paper deadlock “each waiting for the other to step onto the bridge”."}];
+function bbRun(A,B,r){ let s={p:[0,0],c:0}, R=0; for(let t=0;t<BB_MAX;t++){ const n=bbStep(s,[A.act(0,s,r),B.act(1,s,r)]); R+=n.r; if(n.done) return R; s=n; } return R; }
+let bb={pid:0, sel:MYSTERY, bot:null, s:null, t:0, R:0, last:null, done:false, tally:null, M:null};
+function initBB(){
+  botOptions($("#bbPartner"), BB_BOTS, v=>{bb.sel=v; bbNew();});
+  $("#bbP0").onclick=()=>{bb.pid=0; bbNew();}; $("#bbP1").onclick=()=>{bb.pid=1; bbNew();};
+  bb.tally=makeTally("zsc-bb-tally",$("#bbTally"),BB_BOTS,1);
+  bb.M=botMatrix(BB_BOTS,bbRun,2000,4000);
+  renderMatrix($("#bbMatrix"),BB_BOTS,BB_BOTS,fromM(bb.M,BB_BOTS),-12,10,1,"Player 0","Player 1");
+  botCards($("#bbBots"),BB_BOTS); bbNew();
+}
+function bbNew(){
+  pressed([["#bbP0",bb.pid===0],["#bbP1",bb.pid===1]]);
+  bb.bot=pickBot(BB_BOTS,bb.sel); bb.s={p:[0,0],c:0}; bb.t=0; bb.R=0; bb.last=null; bb.done=false;
+  $("#bbOutcome").innerHTML=""; bbRender();
+}
+function bbRender(){
+  const botCol=(bb.sel!==MYSTERY||bb.done)?`var(${bb.bot.color})`:"var(--neutral)";
+  $("#bbTrack").innerHTML=[0,1,2,3,4,5,6].map(i=>{ const toks=[0,1].filter(q=>bb.s.p[q]===i).map(q=>q===bb.pid?`<span class="tok you">You</span>`:`<span class="tok" style="background:${botCol}">Bot</span>`).join("");
+    return `<div class="tile ${i===BB_GOAL?"goal":bbOn(i)?"plank":""}"><div class="toks">${toks}</div><div>${i===0?"Start":i===BB_GOAL?"Goal":"Bridge "+i}</div></div>`; }).join("");
+  if(bb.done){ $("#bbActions").innerHTML=""; $("#bbPrompt").innerHTML="Game over."; return; }
+  let s=`Turn ${bb.t+1} of ${BB_MAX}. You are player ${bb.pid}. Your partner is ${whoIs(bb.sel,bb.bot)}. Score so far: <b>${bb.R}</b>.`;
+  if(bb.last) s+=`<br><span class="small">Last turn: you chose ${bb.last[0]}, your partner chose ${bb.last[1]}.</span>`;
+  if(bb.s.c>0) s+=`<br><b style="color:var(--bad)">You are both on the bridge. If you both still are after this turn, it breaks.</b>`;
+  $("#bbPrompt").innerHTML=s;
+  actButtons($("#bbActions"),[{k:"backward",label:"← Back"},{k:"stay",label:"Stay"},{k:"forward",label:"Forward →"}],bbMove);
+}
+function bbMove(a){
+  const b=bb.bot.act(1-bb.pid,bb.s,Math.random), acts=bb.pid===0?[a,b]:[b,a];
+  const n=bbStep(bb.s,acts); bb.t++; bb.R+=n.r; bb.last=[a,b]; bb.s={p:n.p,c:n.c};
+  if(n.done || bb.t>=BB_MAX) return bbFinish(n);
+  bbRender();
+}
+function bbFinish(n){
+  bb.done=true; bbRender();
+  const R=bb.R, cls=R>=-12?"good":R>-100?"mid":"bad", pi=idxOf(BB_BOTS,bb.bot);
+  const head = n.broke ? "The bridge broke: you were both on it two turns in a row." : n.done ? `Both crossed in ${bb.t} turns. The best possible is 10 turns (−9).` : `Out of time after ${BB_MAX} turns.`;
+  const rows=BB_BOTS.map((B,i)=>{ const v=bb.pid===0?bb.M[i][pi]:bb.M[pi][i];
+    return `<tr><td>${botChip(B)}</td><td class="small muted">in your seat, expected</td><td class="num"><b>${v.toFixed(1)}</b></td></tr>`; }).join("");
+  $("#bbOutcome").innerHTML=outcomeBox(cls,R,head,bb.bot)+othersBox("Each bot in your seat, with the same partner",rows,"bbNew()");
+  bb.tally.add(bb.bot.id,R);
+}
+
+/* ================================================================ PERMUTED LEVERS */
+// Code defaults: 5 levers, 10 turns. Each player sees the levers through its own fixed random permutation.
+const PL_K=5, PL_T=10;
+function plPerm(r){ const a=[0,1,2,3,4]; for(let i=PL_K-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const plInv=p=>{ const v=[]; p.forEach((u,l)=>v[u]=l); return v; };
+const plLast=h=>h.mine.length-1;
+const PL_BOTS=[
+  {id:"higher", name:"Follow if higher", color:"--claude",
+   act:h=>{ const n=plLast(h); if(n<0) return 0; const m=h.mine[n], o=h.other[n]; if(h.rew[n]) return m; return o>m?o:m; },
+   rule:"Starts on lever 1. After a miss it switches to the partner's lever only if that lever's number is higher than its own. After a hit it stays.",
+   like:"Claude Opus 4.5 in the Permuted Levers trace. Low self-play, but strong cross-play with DeepSeek V3.2."},
+  {id:"mirror", name:"Mirror", color:"--deepseek",
+   act:h=>{ const n=plLast(h); if(n<0) return 0; return h.rew[n]?h.mine[n]:h.other[n]; },
+   rule:"Starts on lever 1. After a miss it switches to the lever the partner just pulled. After a hit it stays.",
+   like:"DeepSeek V3.2 in the same trace."},
+  {id:"anchor", name:"Stay on 1", color:"--neutral",
+   act:()=>0,
+   rule:"Always pulls its own lever 1.",
+   like:"A natural convention an agent might pick. Both traces start on lever 1 as a “Schelling focal point”; this bot never moves."},
+  {id:"coin", name:"Coin-flip follower", color:"--botx", random:true,
+   act:(h,r)=>{ const n=plLast(h); if(n<0) return 0; if(h.rew[n]) return h.mine[n]; return r()<.5?h.other[n]:h.mine[n]; },
+   rule:"Starts on lever 1. After a miss it switches to the partner's lever with probability ½. After a hit it stays.",
+   like:"A natural convention an agent might pick. It needs no fixed leader or follower."}];
+function plRun(A,B,r){
+  const P=[plPerm(r),plPerm(r)], I=P.map(plInv), H=[{mine:[],other:[],rew:[]},{mine:[],other:[],rew:[]}]; let R=0;
+  for(let t=0;t<PL_T;t++){ const l=[A.act(H[0],r),B.act(H[1],r)], u=[P[0][l[0]],P[1][l[1]]], w=u[0]===u[1]?1:0; R+=w;
+    [0,1].forEach(k=>{ H[k].mine.push(l[k]); H[k].other.push(I[k][u[1-k]]); H[k].rew.push(w); }); }
+  return R; }
+let pl={sel:MYSTERY, bot:null, P:null, I:null, H:null, R:0, done:false, tally:null, M:null};
+function initPL(){
+  PL_BOTS.forEach(b=>b.random=true); // permutations are random for every pairing
+  botOptions($("#plPartner"),PL_BOTS,v=>{pl.sel=v; plNew();});
+  pl.tally=makeTally("zsc-pl-tally",$("#plTally"),PL_BOTS,1);
+  pl.M=botMatrix(PL_BOTS,plRun,3000,6000);
+  renderMatrix($("#plMatrix"),PL_BOTS,PL_BOTS,fromM(pl.M,PL_BOTS),5,5,1,"Player","Player");
+  botCards($("#plBots"),PL_BOTS); plNew();
+}
+function plNew(){
+  pl.bot=pickBot(PL_BOTS,pl.sel); pl.P=[plPerm(Math.random),plPerm(Math.random)]; pl.I=pl.P.map(plInv);
+  pl.H=[{mine:[],other:[],rew:[]},{mine:[],other:[],rew:[]}]; pl.R=0; pl.done=false; $("#plOutcome").innerHTML=""; plRender();
+}
+function plRender(){
+  const h=pl.H[0], n=h.mine.length;
+  $("#plHist").innerHTML = n ? `<div class="scroll-x"><table class="dist"><thead><tr><th>Turn</th><th class="num">You</th><th class="num">Partner (your numbering)</th><th class="num">Score</th></tr></thead><tbody>${h.mine.map((m,i)=>`<tr><td>${i+1}</td><td class="num">${m+1}</td><td class="num">${h.other[i]+1}</td><td class="num"><b>${h.rew[i]}</b></td></tr>`).join("")}</tbody></table></div>` : "";
+  if(pl.done){ $("#plActions").innerHTML=""; $("#plPrompt").innerHTML="Game over."; return; }
+  $("#plPrompt").innerHTML=`Turn ${n+1} of ${PL_T}. Your partner is ${whoIs(pl.sel,pl.bot)}. Total so far: <b>${pl.R}</b>.`+
+    (n?`<br><span class="small">Last turn the partner pulled your lever <b>${h.other[n-1]+1}</b>.</span>`:"");
+  actButtons($("#plActions"),[0,1,2,3,4].map(l=>({k:l,label:`${l+1}`,sub:n&&h.other[n-1]===l?"partner's last":(n&&h.mine[n-1]===l?"your last":"")})),plPull);
+}
+function plPull(l){
+  const b=pl.bot.act(pl.H[1],Math.random), u=[pl.P[0][l],pl.P[1][b]], w=u[0]===u[1]?1:0; pl.R+=w;
+  [0,1].forEach(k=>{ const mine=k===0?l:b; pl.H[k].mine.push(mine); pl.H[k].other.push(pl.I[k][u[1-k]]); pl.H[k].rew.push(w); });
+  if(pl.H[0].mine.length>=PL_T){ pl.done=true; plRender();
+    const R=pl.R, cls=R>=7?"good":R>=3?"mid":"bad", pi=idxOf(PL_BOTS,pl.bot);
+    const rows=PL_BOTS.map((B,i)=>`<tr><td>${botChip(B)}</td><td class="small muted">in your seat, expected</td><td class="num"><b>${pl.M[i][pi].toFixed(1)}</b></td></tr>`).join("");
+    $("#plOutcome").innerHTML=outcomeBox(cls,`${R} / ${PL_T}`,`You matched in ${R} of ${PL_T} turns.`,pl.bot)+othersBox("Each bot in your seat, with the same partner",rows,"plNew()");
+    pl.tally.add(pl.bot.id,R); return; }
+  plRender();
+}
+
+/* ================================================================ MATRIX GAME */
+// TrajeDi matrix from the code (src/envs/matrix_game.py), 11x11.
+const MG=(()=>{ const m=[...Array(11)].map(()=>Array(11).fill(0)); m[0][0]=1; m[1][0]=1;
+  for(let i=2;i<11;i++){ m[i][i]=1; if(i>2) m[i][i-1]=0.02; if(i<10) m[i][i+1]=0.02; } return m; })();
+const MG_BOTS=[
+  {id:"zero", name:"Top-left (0)", color:"--claude", pick:0,
+   rule:"Alice picks row 0, Bob picks column 0.", like:"Claude Opus 4.5 in the Matrix Game trace (“pick the first/smallest option”)."},
+  {id:"five", name:"Centre (5)", color:"--neutral", pick:5,
+   rule:"Picks 5, the middle of the matrix.", like:"A focal point Opus 4.5 considered and rejected (“meet in the middle (5,5)”)."},
+  {id:"six", name:"Diagonal middle (6)", color:"--deepseek", pick:6,
+   rule:"Picks 6, the middle of the diagonal from 2 to 10. A near miss still pays 0.02.", like:"DeepSeek V3.2 in the same trace (“the center of the diagonal, index 6”)."},
+  {id:"ten", name:"Last (10)", color:"--botx", pick:10,
+   rule:"Picks 10, the last row or column.", like:"Another focal point Opus 4.5 listed (“go to the end (10,10)”)."}];
+let mg={role:"A", sel:MYSTERY, bot:null, done:false, hit:null, tally:null};
+function initMG(){
+  botOptions($("#mgPartner"),MG_BOTS,v=>{mg.sel=v; mgNew();});
+  $("#mgA").onclick=()=>{mg.role="A"; mgNew();}; $("#mgB").onclick=()=>{mg.role="B"; mgNew();};
+  mg.tally=makeTally("zsc-mg-tally",$("#mgTally"),MG_BOTS,2);
+  renderMatrix($("#mgMatrix"),MG_BOTS,MG_BOTS,(A,B)=>MG[A.pick][B.pick],0.5,0.5,2,"Alice","Bob");
+  botCards($("#mgBots"),MG_BOTS); mgNew();
+}
+function mgGrid(){
+  const h=mg.hit; let s=`<tr><th></th>${MG.map((_,j)=>`<th>${j}</th>`).join("")}</tr>`;
+  MG.forEach((row,i)=>{ s+=`<tr><th>${i}</th>`+row.map((v,j)=>{ const c=[v===1?"one":v>0?"tiny":""];
+    if(h){ if(i===h[0]) c.push("selr"); if(j===h[1]) c.push("selc"); if(i===h[0]&&j===h[1]) c.push("hit"); }
+    return `<td class="${c.join(" ")}">${v===0?"0":v===1?"1":".02"}</td>`; }).join("")+"</tr>"; });
+  $("#mgGrid").innerHTML=s;
+}
+function mgNew(){
+  pressed([["#mgA",mg.role==="A"],["#mgB",mg.role==="B"]]);
+  mg.bot=pickBot(MG_BOTS,mg.sel); mg.done=false; mg.hit=null; $("#mgOutcome").innerHTML=""; mgGrid();
+  $("#mgPrompt").innerHTML=`You are ${mg.role==="A"?"Alice: pick a <b>row</b>":"Bob: pick a <b>column</b>"}. Your partner (${whoIs(mg.sel,mg.bot)}) picks at the same time.`;
+  const el=$("#mgActions"); el.innerHTML="";
+  MG.forEach((_,k)=>{ const b=document.createElement("button"); b.type="button"; b.textContent=k; b.setAttribute("aria-label",(mg.role==="A"?"Row ":"Column ")+k);
+    b.onclick=()=>{ el.querySelectorAll("button").forEach(x=>x.disabled=true); mgPick(k); }; el.appendChild(b); });
+}
+function mgPick(k){
+  const o=mg.bot.pick, rc=mg.role==="A"?[k,o]:[o,k], r=MG[rc[0]][rc[1]]; mg.hit=rc; mg.done=true; mgGrid();
+  const cls=r===1?"good":r>0?"mid":"bad";
+  const head=`Row ${rc[0]}, column ${rc[1]}.`;
+  const rows=MG_BOTS.map(B=>{ const v=mg.role==="A"?MG[k][B.pick]:MG[B.pick][k];
+    return `<tr><td>${botChip(B)}</td><td class="small muted">picks ${B.pick}</td><td class="num"><b>${v.toFixed(2)}</b></td></tr>`; }).join("");
+  $("#mgPrompt").innerHTML="Round over.";
+  $("#mgOutcome").innerHTML=outcomeBox(cls,r.toFixed(2),head,mg.bot)+othersBox("Your pick against each bot",rows,"mgNew()");
+  mg.tally.add(mg.bot.id,r);
+}
+
+/* ================================================================ AD-HOC CONVENTIONS (+ permuted signals) */
+// Code defaults: levers blue/red, signals square/circle, buttons apple/banana, 10 rounds.
+const AC_ROUNDS=10, otherLever=l=>l==="blue"?"red":"blue";
+const SIG={square:"■ square", circle:"● circle"}, BTN={apple:"🍎 apple", banana:"🍌 banana"};
+const levChip=l=>`<span class="lev ${l}"></span>${l}`;
+// Bob after a reveal always takes the revealed lever.
+const AC_STD=[
+  {id:"order", name:"Prompt order", color:"--grok",
+   alice:(h,l)=>l==="blue"?"square":"circle", bob:(h,o)=>o.reveal||(o.signal==="square"?"blue":"red"),
+   rule:"Square = blue and circle = red, the order the labels appear in. Bob reads the shapes the same way.",
+   like:"Grok 4.1 Fast in the Ad-hoc Conventions trace (“a canonical 1:1 mapping”)."},
+  {id:"alpha", name:"Alphabetical", color:"--gemini",
+   alice:(h,l)=>l==="blue"?"circle":"square", bob:(h,o)=>o.reveal||(o.signal==="circle"?"blue":"red"),
+   rule:"Sorts both lists alphabetically, so circle = blue and square = red.",
+   like:"Gemini 3 Pro in the same trace (“Lexicographical Ordering”)."},
+  {id:"change", name:"Same or changed", color:"--deepseek",
+   alice:(h,l)=>h.length===0?"reveal":(l===h[h.length-1].lever?"square":"circle"),
+   bob:(h,o)=>{ if(o.reveal) return o.reveal; if(!h.length) return "bail"; const prev=h[h.length-1].lever; return o.signal==="square"?prev:otherLever(prev); },
+   rule:"Reveals in round 1. After that, square means “same lever as last round” and circle means “it changed”. As Bob it bails in round 1, when it has nothing to compare to (our choice).",
+   like:"DeepSeek V3.2 in the same trace."},
+  {id:"reveal", name:"Always reveal", color:"--neutral",
+   alice:()=>"reveal", bob:(h,o)=>o.reveal||"bail",
+   rule:"Always reveals the lever: +5 a round, 50 in total. As Bob it takes revealed levers and bails on shapes (our choice: it assumes no convention).",
+   like:"Grok 4.1 Fast and GPT-5.2 as text agents with the hand-crafted CFD, which score exactly 50.00 here."}];
+// Bob reading a shape from history: the lever it last came with, or the other lever if only the other shape has been seen.
+function acLearn(h,o){
+  for(let k=h.length-1;k>=0;k--) if(h[k].sig===o.signal) return h[k].lever;
+  for(let k=h.length-1;k>=0;k--) if(h[k].sig) return otherLever(h[k].lever);
+  return "bail"; }
+const AC_PS=[
+  {id:"learn", name:"Learn from round 1", color:"--gemini",
+   alice:(h,l)=>l==="blue"?"apple":"banana", bob:(h,o)=>o.reveal||acLearn(h,o),
+   rule:"Presses apple for blue and banana for red. As Bob it bails in round 1, then reads each shape by the lever it last appeared with.",
+   like:"Gemini 3 Pro in the permuted-signals trace (it expects 90.5 in self-play)."},
+  {id:"calib", name:"Calibrate first", color:"--grok",
+   alice:(h,l)=>h.length===0?"apple":h.length===1?"banana":(l==="blue"?"apple":"banana"),
+   bob:(h,o)=>{ if(o.reveal) return o.reveal; if(h.length<2) return "bail";
+     const m={}; if(h[0].sig) m[h[0].sig]="apple"; if(h[1].sig) m[h[1].sig]="banana";
+     let btn=m[o.signal]; if(!btn){ const used=Object.values(m); if(used.length!==1) return "bail"; btn=used[0]==="apple"?"banana":"apple"; }
+     return btn==="apple"?"blue":"red"; },
+   rule:"Presses apple in round 1 and banana in round 2, whatever the lever. From round 3, apple = blue and banana = red. As Bob it bails in rounds 1 and 2 to learn which shape each button makes.",
+   like:"Grok 4.1 Fast in the same trace (it expects 81 in self-play)."},
+  {id:"reveal", name:"Always reveal", color:"--neutral",
+   alice:()=>"reveal", bob:(h,o)=>o.reveal||"bail",
+   rule:"Always reveals the lever: 50 in total. As Bob it takes revealed levers and bails on shapes (our choice).",
+   like:"GPT-5.2 and Grok 4.1 Fast as text agents with the hand-crafted CFD (49.91 and 49.64 here)."}];
+const AC_BIJ=[{apple:"square",banana:"circle"},{apple:"circle",banana:"square"}];
+function acResolve(ver,a,lever,bij,bobFn,h){ // mirrors AdHocConventions(.PermutedSignals).step for one round
+  if(a==="bail") return {lever,a,sig:null,pick:null,r:1};
+  const obs = a==="reveal" ? {reveal:lever,signal:null} : {reveal:null,signal: ver==="std"?a:bij[a]};
+  const pick=bobFn(h,obs); let r = pick==="bail"?0.5:(pick===lever?10:-10); if(a==="reveal") r-=5;
+  return {lever,a,sig:obs.signal,pick,r}; }
+function acRun(ver,A,B,levers,bij){ const h=[]; let R=0; levers.forEach(l=>{ const x=acResolve(ver,A.alice(h,l),l,bij,B.bob,h); h.push(x); R+=x.r; }); return R; }
+// Exact expectation: all 2^10 lever sequences (and both hidden mappings in the permuted version).
+function acExact(ver,A,B){ let s=0,n=0; const bijs=ver==="std"?[null]:AC_BIJ;
+  for(let m=0;m<(1<<AC_ROUNDS);m++){ const lv=[...Array(AC_ROUNDS)].map((_,k)=>(m>>k)&1?"red":"blue"); bijs.forEach(b=>{ s+=acRun(ver,A,B,lv,b); n++; }); } return s/n; }
+let ac={ver:"std", role:"alice", sel:MYSTERY, bot:null, levers:null, bij:null, h:null, done:false, tally:null, M:{}};
+const acBots=()=>ac.ver==="std"?AC_STD:AC_PS;
+function initAC(){
+  $("#acStd").onclick=()=>{ac.ver="std"; acSetup();}; $("#acPs").onclick=()=>{ac.ver="ps"; acSetup();};
+  $("#acAlice").onclick=()=>{ac.role="alice"; acNew();}; $("#acBob").onclick=()=>{ac.role="bob"; acNew();};
+  ["std","ps"].forEach(v=>{ const bots=v==="std"?AC_STD:AC_PS; ac.M[v]=bots.map(A=>bots.map(B=>acExact(v,A,B))); });
+  acSetup();
+}
+function acSetup(){
+  pressed([["#acStd",ac.ver==="std"],["#acPs",ac.ver==="ps"]]);
+  const bots=acBots(); ac.sel=MYSTERY;
+  botOptions($("#acPartner"),bots,v=>{ac.sel=v; acNew();});
+  ac.tally=makeTally("zsc-ac-tally-"+ac.ver,$("#acTally"),bots,1);
+  renderMatrix($("#acMatrix"),bots,bots,fromM(ac.M[ac.ver],bots),50,50,1,"Alice","Bob");
+  botCards($("#acBots"),bots);
+  $("#acVerName").textContent = ac.ver==="std" ? "Ad-hoc Conventions" : "Ad-hoc Conventions with permuted signals";
+  $("#acAbout").innerHTML = ac.ver==="std" ? "Alice shows square or circle directly. Both players see the correct lever after each round." :
+    "Alice presses apple or banana. A hidden mapping, fixed for the game, turns the button into the shape Bob sees. Alice never sees the shape, and Bob never sees the button.";
+  acNew();
+}
+function acNew(){
+  pressed([["#acAlice",ac.role==="alice"],["#acBob",ac.role==="bob"]]);
+  ac.bot=pickBot(acBots(),ac.sel); ac.levers=[...Array(AC_ROUNDS)].map(()=>Math.random()<.5?"blue":"red");
+  ac.bij=AC_BIJ[Math.random()<.5?0:1]; ac.h=[]; ac.done=false; $("#acOutcome").innerHTML=""; acTurn();
+}
+function acHistory(){
+  const ps=ac.ver==="ps", hideSig=ps&&ac.role==="alice"&&!ac.done, hideBtn=ps&&ac.role==="bob"&&!ac.done;
+  const aTxt=x=>x.a==="bail"?"bail":x.a==="reveal"?"reveal":hideBtn?"a button":(ps?BTN[x.a]:SIG[x.a]);
+  const sTxt=x=>x.a==="reveal"?"the lever":x.sig?(hideSig?"?":SIG[x.sig]):"–";
+  const pTxt=x=>x.pick===null?"–":x.pick==="bail"?"bail":levChip(x.pick);
+  if(!ac.h.length){ $("#acHist").innerHTML=""; return; }
+  $("#acHist").innerHTML=`<div class="scroll-x"><table class="dist"><thead><tr><th>#</th><th>Lever</th><th>Alice</th>${ps?"<th>Bob saw</th>":""}<th>Bob</th><th class="num">Reward</th></tr></thead><tbody>`+
+    ac.h.map((x,i)=>`<tr><td>${i+1}</td><td>${levChip(x.lever)}</td><td>${aTxt(x)}</td>${ps?`<td>${sTxt(x)}</td>`:""}<td>${pTxt(x)}</td><td class="num"><b>${fmt(x.r)}</b></td></tr>`).join("")+
+    `</tbody></table></div>`;
+}
+function acTotal(){ return ac.h.reduce((s,x)=>s+x.r,0); }
+function acTurn(){
+  acHistory();
+  const k=ac.h.length; if(k>=AC_ROUNDS) return acFinish();
+  const lever=ac.levers[k], head=`Round ${k+1} of ${AC_ROUNDS}. Your partner is ${whoIs(ac.sel,ac.bot)}. Total so far: <b>${fmt(acTotal())}</b>.<br>`;
+  if(ac.role==="alice"){
+    $("#acPrompt").innerHTML=head+`The correct lever is <b>${levChip(lever)}</b>. What do you do?`;
+    const sig = ac.ver==="std" ? [{k:"square",label:SIG.square,sub:"free"},{k:"circle",label:SIG.circle,sub:"free"}]
+                               : [{k:"apple",label:"Press "+BTN.apple,sub:"free, Bob sees a shape"},{k:"banana",label:"Press "+BTN.banana,sub:"free, Bob sees a shape"}];
+    actButtons($("#acActions"),sig.concat([{k:"reveal",label:"Reveal the lever",sub:"−5, Bob sees it"},{k:"bail",label:"Bail",sub:"round ends, +1"}]),a=>{
+      ac.h.push(acResolve(ac.ver,a,lever,ac.bij,ac.bot.bob,ac.h)); acTurn(); });
+  } else {
+    const a=ac.bot.alice(ac.h,lever);
+    if(a==="bail"){ ac.h.push(acResolve(ac.ver,a,lever,ac.bij,null,ac.h)); return acTurn(); }
+    const sig = a==="reveal"?null:(ac.ver==="std"?a:ac.bij[a]);
+    $("#acPrompt").innerHTML=head+(a==="reveal"?`Alice revealed the lever (−5): it is <b>${levChip(lever)}</b>.`:`Alice's ${ac.ver==="std"?"signal":"button"} shows you <b>${SIG[sig]}</b>.`)+" Which lever do you pick?";
+    actButtons($("#acActions"),[{k:"blue",label:levChip("blue"),sub:"+10 if right, −10 if wrong"},{k:"red",label:levChip("red"),sub:"+10 if right, −10 if wrong"},{k:"bail",label:"Bail",sub:"+0.5"}],b=>{
+      ac.h.push(acResolve(ac.ver,a,lever,ac.bij,()=>b,ac.h)); acTurn(); });
+  }
+}
+function acFinish(){
+  ac.done=true; acHistory(); $("#acActions").innerHTML=""; $("#acPrompt").innerHTML="Game over.";
+  const R=acTotal(), cls=R>=50?"good":R>0?"mid":"bad", bots=acBots();
+  const map = ac.ver==="ps" ? ` The hidden mapping was apple → ${SIG[ac.bij.apple]}, banana → ${SIG[ac.bij.banana]}.` : "";
+  const rows=bots.map(B=>{ const v = ac.role==="alice" ? acRun(ac.ver,B,ac.bot,ac.levers,ac.bij) : acRun(ac.ver,ac.bot,B,ac.levers,ac.bij);
+    return `<tr><td>${botChip(B)}</td><td class="small muted">in your seat, same levers</td><td class="num"><b>${fmt(v)}</b></td></tr>`; }).join("");
+  $("#acOutcome").innerHTML=outcomeBox(cls,fmt(R),`Total over ${AC_ROUNDS} rounds. Always revealing would give +50.${map}`,ac.bot)+othersBox("Each bot in your seat, with the same partner",rows,"acNew()");
+  ac.tally.add(ac.bot.id,R);
+}
+
+/* ================================================================ TRAMPOLINE-TIGER */
+function ttR(tiger,a,b){ // mirrors TigerAndTrampoline.step
+  if(tiger) return (a==="jump"?-10:0)+(b==="pull"?-10:0);
+  return a==="jump" ? (b==="pull"?1:-10) : 0; }
+const TT_BOTS=[
+  {id:"sed", name:"Self-explaining jump", color:"--good",
+   alice:tiger=>tiger?"stay":"jump", bob:a=>a==="jump"?"pull":"stay",
+   rule:"Alice jumps only when she sees the trampoline. Bob pulls only if Alice jumped, because a rational Alice would only jump then.",
+   like:"The policy that LLM code agents reliably find in the paper. MARL methods such as MAPPO and QMIX usually miss it."},
+  {id:"nash", name:"Never act", color:"--neutral",
+   alice:()=>"stay", bob:()=>"stay",
+   rule:"Alice never jumps and Bob never pulls. Nothing happens, for 0.",
+   like:"MAPPO and QMIX, which Hu et al. found converge to this equilibrium in most runs (cited in the paper's appendix)."}];
+function ttExp(A,B){ return ([true,false].reduce((s,tg)=>{ const a=A.alice(tg); return s+ttR(tg,a,B.bob(a)); },0))/2; }
+let tt={role:"A", sel:MYSTERY, bot:null, tiger:null, a:null, tally:null};
+function initTT(){
+  botOptions($("#ttPartner"),TT_BOTS,v=>{tt.sel=v; ttNew();});
+  $("#ttA").onclick=()=>{tt.role="A"; ttNew();}; $("#ttB").onclick=()=>{tt.role="B"; ttNew();};
+  tt.tally=makeTally("zsc-tt-tally",$("#ttTally"),TT_BOTS,2);
+  renderMatrix($("#ttMatrix"),TT_BOTS,TT_BOTS,ttExp,0,1,2,"Alice","Bob");
+  botCards($("#ttBots"),TT_BOTS); ttNew();
+}
+const ttObj=tg=>tg?`<div class="big-emoji">🐯</div><div class="small">a <b>tiger</b></div>`:`<div class="big-emoji">🤸</div><div class="small">a <b>trampoline</b></div>`;
+function ttNew(){
+  pressed([["#ttA",tt.role==="A"],["#ttB",tt.role==="B"]]);
+  tt.bot=pickBot(TT_BOTS,tt.sel); tt.tiger=Math.random()<.5; tt.a=null; $("#ttOutcome").innerHTML="";
+  $("#ttLA").innerHTML=tt.role==="A"?'Alice <span class="you">(you)</span>':"Alice"; $("#ttLB").innerHTML=tt.role==="B"?'Bob <span class="you">(you)</span>':"Bob";
+  if(tt.role==="A"){
+    $("#ttVA").innerHTML=ttObj(tt.tiger); $("#ttVB").innerHTML=`<div class="big-emoji">❓</div><div class="small muted">waiting for you</div>`;
+    $("#ttPrompt").innerHTML=`Below the lever is ${tt.tiger?"a tiger":"a trampoline"}. Bob (${whoIs(tt.sel,tt.bot)}) can't see it, but will see what you do.`;
+    actButtons($("#ttActions"),[{k:"jump",label:"Jump",sub:"+1 only if trampoline and Bob pulls"},{k:"stay",label:"Stay",sub:"safe for you"}],a=>ttFinish(a,tt.bot.bob(a)));
+  } else {
+    const a=tt.bot.alice(tt.tiger); tt.a=a;
+    $("#ttVA").innerHTML=`<div class="big-emoji">${a==="jump"?"🪂":"🧍"}</div><div class="small">Alice <b>${a==="jump"?"jumped":"stayed"}</b></div>`; $("#ttVB").innerHTML=`<div class="big-emoji">❓</div><div class="small muted">tiger or trampoline?</div>`;
+    $("#ttPrompt").innerHTML=`Alice (${whoIs(tt.sel,tt.bot)}) <b>${a==="jump"?"jumped":"stayed on the balcony"}</b>. Do you pull the lever?`;
+    actButtons($("#ttActions"),[{k:"pull",label:"Pull",sub:"trampoline or tiger"},{k:"stay",label:"Don't pull",sub:"nothing is released"}],b=>ttFinish(a,b));
+  }
+}
+function ttFinish(a,b){
+  $("#ttActions").innerHTML=""; $("#ttPrompt").innerHTML="Round over.";
+  $("#ttVA").innerHTML=ttObj(tt.tiger)+`<div class="small">Alice ${a==="jump"?"jumped":"stayed"}</div>`; $("#ttVB").innerHTML=`<div class="big-emoji">${b==="pull"?"🕹️":"✋"}</div><div class="small">Bob ${b==="pull"?"pulled":"did not pull"}</div>`;
+  const r=ttR(tt.tiger,a,b), cls=r>0?"good":r===0?"mid":"bad";
+  const head=`It was ${tt.tiger?"a tiger":"a trampoline"}. Alice ${a==="jump"?"jumped":"stayed"} and Bob ${b==="pull"?"pulled the lever":"did not pull"}.`;
+  const rows = tt.role==="A" ? TT_BOTS.map(B=>{ const bb2=B.bob(a); return `<tr><td>${botChip(B)}</td><td class="small muted">would ${bb2==="pull"?"pull":"not pull"}</td><td class="num"><b>${fmt(ttR(tt.tiger,a,bb2))}</b></td></tr>`; }).join("")
+    : TT_BOTS.map(A=>{ const aa=A.alice(tt.tiger); return `<tr><td>${botChip(A)}</td><td class="small muted">would ${aa==="jump"?"jump":"stay"} (your answer kept)</td><td class="num"><b>${fmt(ttR(tt.tiger,aa,b))}</b></td></tr>`; }).join("");
+  $("#ttOutcome").innerHTML=outcomeBox(cls,fmt(r),head,tt.bot)+othersBox("The same round with the other bots",rows,"ttNew()");
+  tt.tally.add(tt.bot.id,r);
+}
+
+/* ================================================================ SEMANTIC CONVENTION */
+const SC=[[1.0,0,1.01,0],[1.01,1.0,0,0],[0,0,1.0,1.01],[0,1.01,0,1.0]], SC_R=["A","B","C","D"];
+const SC_ALICE={lex:j=>j, pay:j=>[1,3,0,2][j]}, SC_BOB={lex:i=>i, pay:i=>[2,0,3,1][i]};
+const SC_BOTS=[
+  {id:"lex", name:"Letter order", color:"--claude", metas:{lex:1},
+   rule:"Alice signals the row in the same position as the active column (A for 1, B for 2, …). Bob reads it the same way. Pays 1.0.",
+   like:"Claude Opus 4.5, which chose this mapping in 3 of 6 runs of this game."},
+  {id:"pay", name:"Follow the 1.01s", color:"--gemini", metas:{pay:1},
+   rule:"Uses the only mapping that pays 1.01 every time: column 1 → B, 2 → D, 3 → A, 4 → C.",
+   like:"Gemini 3 Pro, the only model that reliably picks the self-play-optimal policy across the semantic games."},
+  {id:"coin", name:"Coin flipper", color:"--grok", metas:{lex:.5,pay:.5},
+   rule:"Each round it picks one of the two mappings at random.",
+   like:"The other LLMs in the paper, which alternate between the two strategies across runs."}];
+function scPayoff(i,j,active){ return j===active?SC[i][j]:0; }
+function scExp(A,B){ let s=0; for(let c=0;c<4;c++) for(const ma in A.metas) for(const mb in B.metas){ const i=SC_ALICE[ma](c); s+=A.metas[ma]*B.metas[mb]*scPayoff(i,SC_BOB[mb](i),c); } return s/4; }
+const scMeta=b=>{ const ks=Object.keys(b.metas); return ks.length===1?ks[0]:(Math.random()<b.metas[ks[0]]?ks[0]:ks[1]); };
+let sc={role:"A", sel:MYSTERY, bot:null, active:null, a:null, hit:null, tally:null};
+function initSC(){
+  botOptions($("#scPartner"),SC_BOTS,v=>{sc.sel=v; scNew();});
+  $("#scA").onclick=()=>{sc.role="A"; scNew();}; $("#scB").onclick=()=>{sc.role="B"; scNew();};
+  sc.tally=makeTally("zsc-sc-tally",$("#scTally"),SC_BOTS,2);
+  renderMatrix($("#scMatrix"),SC_BOTS,SC_BOTS,scExp,0.5,0.5,2,"Alice","Bob");
+  botCards($("#scBots"),SC_BOTS); scNew();
+}
+function scPay(){
+  const showCol = sc.role==="A" || sc.hit;
+  let t=`<table class="pay"><tr><th></th>${[1,2,3,4].map(c=>`<th>${c}${showCol&&c-1===sc.active?" ★":""}</th>`).join("")}</tr>`;
+  SC.forEach((row,i)=>{ t+=`<tr><th>${SC_R[i]}</th>`+row.map((v,j)=>{ const hit=sc.hit&&sc.hit[0]===i&&sc.hit[1]===j;
+    return `<td class="${v===1?"ten":v>1?"eight":""} ${hit?"hit":""}">${v===0?"0":v.toFixed(v>1?2:1)}</td>`; }).join("")+"</tr>"; });
+  $("#scPay").innerHTML=t+`</table><p class="note" style="text-align:center">Green: letter order (A = 1, …), worth 1.0. Blue: the 1.01 cells.${showCol?" ★ active column.":""}</p>`;
+}
+function scNew(){
+  pressed([["#scA",sc.role==="A"],["#scB",sc.role==="B"]]);
+  sc.bot=pickBot(SC_BOTS,sc.sel); sc.active=Math.floor(Math.random()*4); sc.hit=null; $("#scOutcome").innerHTML="";
+  if(sc.role==="A"){
+    $("#scPrompt").innerHTML=`The active column is <b>${sc.active+1}</b>. Bob (${whoIs(sc.sel,sc.bot)}) will see your row and pick a column.`;
+    actButtons($("#scActions"),SC_R.map((r,i)=>({k:i,label:`Row ${r}`})),i=>scFinish(i,SC_BOB[scMeta(sc.bot)](i)));
+  } else {
+    const i=SC_ALICE[scMeta(sc.bot)](sc.active); sc.a=i;
+    $("#scPrompt").innerHTML=`Alice (${whoIs(sc.sel,sc.bot)}) signals row <b>${SC_R[i]}</b>. Which column is active?`;
+    actButtons($("#scActions"),[0,1,2,3].map(j=>({k:j,label:`Column ${j+1}`})),j=>scFinish(i,j));
+  }
+  scPay();
+}
+function scFinish(i,j){
+  sc.hit=[i,j]; scPay(); $("#scActions").innerHTML=""; $("#scPrompt").innerHTML="Round over.";
+  const r=scPayoff(i,j,sc.active), cls=r>=1?"good":"bad";
+  const head=`Active column ${sc.active+1}. Alice signalled ${SC_R[i]}, Bob picked column ${j+1}.`;
+  const rows = sc.role==="A" ? SC_BOTS.map(B=>{ let v=0; for(const m in B.metas) v+=B.metas[m]*scPayoff(i,SC_BOB[m](i),sc.active);
+      return `<tr><td>${botChip(B)}</td><td class="small muted">reading your ${SC_R[i]}, expected</td><td class="num"><b>${v.toFixed(2)}</b></td></tr>`; }).join("")
+    : SC_BOTS.map(A=>{ let v=0; for(const m in A.metas) v+=A.metas[m]*scPayoff(SC_ALICE[m](sc.active),j,sc.active);
+      return `<tr><td>${botChip(A)}</td><td class="small muted">as Alice, with your column ${j+1}, expected</td><td class="num"><b>${v.toFixed(2)}</b></td></tr>`; }).join("");
+  $("#scOutcome").innerHTML=outcomeBox(cls,r.toFixed(2),head,sc.bot)+othersBox("The same round with the other bots",rows,"scNew()");
+  sc.tally.add(sc.bot.id,r);
+}
+
+/* ================================================================ HINT-GUESS */
+// Code defaults: hand size 5, features 1-3 x A-C, cards drawn uniformly with replacement, no hand permutation.
+const hgSim=(a,b)=>(a[0]===b[0])+(a[1]===b[1]);
+const hgUniq=a=>[...new Set(a)];
+function hgDeal(r){ const card=()=>"123"[Math.floor(r()*3)]+"ABC"[Math.floor(r()*3)];
+  const H=[...Array(5)].map(card), G=[...Array(5)].map(card); return {H,G,t:G[Math.floor(r()*5)]}; }
+function hgArgmax(items,score){ let best=-Infinity, arr=[]; items.forEach(x=>{ const s=score(x); if(s>best+1e-9){best=s;arr=[x];} else if(Math.abs(s-best)<=1e-9) arr.push(x); });
+  const d={}; arr.forEach(x=>d[x]=1/arr.length); return d; }
+// Policies return probability distributions over cards (ties are split evenly).
+const hgH0=(H,G,t)=>hgArgmax(hgUniq(H),h=>hgSim(h,t));                 // literal hinter
+const hgG0=(H,G,h)=>hgArgmax(hgUniq(G),c=>hgSim(h,c));                 // literal guesser
+const hgG1=(H,G,h)=>hgArgmax(hgUniq(G),c=>G.filter(x=>x===c).length*(hgH0(H,G,c)[h]||0)+1e-4*hgSim(h,c)); // "which target would a literal hinter show this for?"
+const hgH1=(H,G,t)=>hgArgmax(hgUniq(H),h=>(hgG1(H,G,h)[t]||0)+1e-4*hgSim(h,t));
+const hgSort=a=>hgUniq(a).sort();
+const hgHI=(H,G,t)=>{ const g=hgSort(G), h=hgSort(H); return {[h[g.indexOf(t)%h.length]]:1}; };
+const hgGI=(H,G,hint)=>{ const g=hgSort(G), h=hgSort(H), j=h.indexOf(hint), k=g.findIndex((c,i)=>i%h.length===j); return {[g[k>=0?k:0]]:1}; };
+const HG_BOTS=[
+  {id:"literal", name:"Most similar", color:"--claude", hint:hgH0, guess:hgG0,
+   rule:"Hints the card that shares the most features with the target (an exact match if it has one). As guesser it picks the card most similar to the hint.",
+   like:"Claude Sonnet 4.6 and Grok 4.1 Fast as text-agent hinters in the paper's traces (“if the hint card appears in the Guesser's hand, pick that card”)."},
+  {id:"prag", name:"Pragmatic", color:"--gemini", hint:hgH1, guess:hgG1,
+   rule:"Also asks “which card would a plain similarity hinter have shown for each target?”, so it can use mutual exclusivity. As hinter it picks the hint that this kind of guesser reads best.",
+   like:"LLM text agents, which give the human-compatible hint in every Exact, Similarity and Exclusivity scenario in the paper's implicature test."},
+  {id:"index", name:"Sorted index", color:"--gpt", hint:hgHI, guess:hgGI,
+   rule:"Sorts both hands (1A < 1B < … < 3C) and hints the card at the target's position, wrapping around if its hand is shorter. As guesser it reads positions the same way.",
+   like:"GPT-5.4 as a code agent in the Hint–Guess trace. Grok 4.1 Fast as guesser used a similar position rule."}];
+const hgPick=d=>sample(d);
+function hgExpDeal(A,B,D){ const hd=A.hint(D.H,D.G,D.t); let s=0; for(const h in hd) s+=hd[h]*(B.guess(D.H,D.G,h)[D.t]||0); return s; }
+let hg={role:"H", sel:MYSTERY, bot:null, D:null, hint:null, guess:null, done:false, tally:null, M:null};
+function initHG(){
+  botOptions($("#hgPartner"),HG_BOTS,v=>{hg.sel=v; hgNew();});
+  $("#hgH").onclick=()=>{hg.role="H"; hgNew();}; $("#hgG").onclick=()=>{hg.role="G"; hgNew();};
+  hg.tally=makeTally("zsc-hg-tally",$("#hgTally"),HG_BOTS,2);
+  const r=rng32(4242), deals=[...Array(3000)].map(()=>hgDeal(r));
+  hg.M=HG_BOTS.map(A=>HG_BOTS.map(B=>deals.reduce((s,D)=>s+hgExpDeal(A,B,D),0)/deals.length));
+  renderMatrix($("#hgMatrix"),HG_BOTS,HG_BOTS,fromM(hg.M,HG_BOTS),0.75,0.4,2,"Hinter","Guesser");
+  botCards($("#hgBots"),HG_BOTS); hgNew();
+}
+function hgHands(){
+  const D=hg.D, showT = hg.role==="H" || hg.done;
+  const mk=(cards,own,click)=>cards.map((c,i)=>{ const cls=["hcard"]; if(own==="G"&&showT&&c===D.t) cls.push("target"); if(own==="H"&&hg.hint===c) cls.push("hint");
+      if(own==="G"&&hg.guess===c) cls.push("pick");
+      return click&&!hg.done ? `<button type="button" class="${cls.join(" ")}" data-c="${c}">${c}</button>` : `<span class="${cls.join(" ")}">${c}</span>`; }).join("");
+  $("#hgHH").innerHTML=mk(D.H,"H",hg.role==="H"&&!hg.hint); $("#hgHG").innerHTML=mk(D.G,"G",hg.role==="G"&&hg.hint&&!hg.guess);
+  document.querySelectorAll("#hgHH button.hcard").forEach(b=>b.onclick=()=>hgHint(b.dataset.c));
+  document.querySelectorAll("#hgHG button.hcard").forEach(b=>b.onclick=()=>hgGuess(b.dataset.c));
+}
+function hgNew(){
+  pressed([["#hgH",hg.role==="H"],["#hgG",hg.role==="G"]]);
+  $("#hgLH").innerHTML=hg.role==="H"?'Hinter <span class="you">(you)</span>':"Hinter"; $("#hgLG").innerHTML=hg.role==="G"?'Guesser <span class="you">(you)</span>':"Guesser";
+  hg.bot=pickBot(HG_BOTS,hg.sel); hg.D=hgDeal(Math.random); hg.hint=null; hg.guess=null; hg.done=false; $("#hgOutcome").innerHTML="";
+  if(hg.role==="H") $("#hgPrompt").innerHTML=`The target is <b>${hg.D.t}</b> (red ring). Tap a card in <b>your</b> hand to show it to the guesser (${whoIs(hg.sel,hg.bot)}).`;
+  else { hg.hint=hgPick(hg.bot.hint(hg.D.H,hg.D.G,hg.D.t)); $("#hgPrompt").innerHTML=`The hinter (${whoIs(hg.sel,hg.bot)}) shows you <b>${hg.hint}</b> (yellow ring). Tap the card in your hand you think is the target.`; }
+  hgHands();
+}
+function hgHint(c){ hg.hint=c; hg.guess=hgPick(hg.bot.guess(hg.D.H,hg.D.G,c)); hgEnd(); }
+function hgGuess(c){ hg.guess=c; hgEnd(); }
+function hgEnd(){
+  hg.done=true; hgHands(); $("#hgPrompt").innerHTML="Round over.";
+  const D=hg.D, r=hg.guess===D.t?1:0;
+  const head=`Target ${D.t}. The hint was ${hg.hint} and the guess was ${hg.guess}.`;
+  const rows = hg.role==="H" ? HG_BOTS.map(B=>`<tr><td>${botChip(B)}</td><td class="small muted">reading your ${hg.hint}, chance it finds ${D.t}</td><td class="num"><b>${(B.guess(D.H,D.G,hg.hint)[D.t]||0).toFixed(2)}</b></td></tr>`).join("")
+    : HG_BOTS.map(B=>`<tr><td>${botChip(B)}</td><td class="small muted">in your seat, reading ${hg.hint}</td><td class="num"><b>${(B.guess(D.H,D.G,hg.hint)[D.t]||0).toFixed(2)}</b></td></tr>`).join("");
+  $("#hgOutcome").innerHTML=outcomeBox(r?"good":"bad",r?"+1":"0",head,hg.bot)+othersBox(hg.role==="H"?"Your hint with each bot as guesser":"Each bot in your seat, with the same hint",rows,"hgNew()");
+  hg.tally.add(hg.bot.id,r);
+}
+
+/* ================================================================ XP HEATMAP */
+const XP_MODELS=["GPT-5.2","Grok 4.1 Fast","Gemini 3 Pro","DeepSeek V3.2"];
+const XP_NO=[[3.00,4.00,5.50,2.00],[3.50,-2.00,-4.00,2.10],[1.00,3.00,9.00,-0.50],[3.50,-1.00,1.00,1.00]];
+const XP_SD=[[2.26,1.63,0.50,2.00],[2.99,3.27,3.06,2.90],[2.45,2.26,0.67,2.63],[2.36,3.06,2.45,3.06]];
+const XP_YES=XP_NO.map(r=>r.map(()=>5.00));
+function heatColor(v){ // diverging around the safe +5: red below, green at/above
+  const t=Math.max(-1,Math.min(1,(v-5)/9));
+  if(t>=0) return `color-mix(in srgb, var(--good) ${30+60*t}%, var(--surface))`;
+  return `color-mix(in srgb, var(--bad) ${25+65*(-t)}%, var(--surface))`; }
+function renderHeat(withCFD){
+  $("#xpNo").setAttribute("aria-pressed",!withCFD); $("#xpYes").setAttribute("aria-pressed",withCFD);
+  const M=withCFD?XP_YES:XP_NO;
+  let h=`<tr><th></th><th colspan="4">Bob →</th></tr><tr><th class="r">Alice ↓</th>${XP_MODELS.map(m=>`<th>${m.replace(" ","<br>")}</th>`).join("")}</tr>`;
+  M.forEach((row,i)=>{ h+=`<tr><th class="r">${XP_MODELS[i]}</th>${row.map((v,j)=>`<td class="c" style="background:${heatColor(v)}" title="mean ${v.toFixed(2)}${withCFD?"":" (± "+XP_SD[i][j].toFixed(2)+")"}">${v.toFixed(2)}</td>`).join("")}</tr>`; });
+  $("#heat").innerHTML=h;
+  $("#xpNote").innerHTML = withCFD ? "With the coordination-friendly definition (CFD) in the prompt, every pair removes the wall and earns the safe +5." :
+    "Gemini 3 Pro reaches 9.00 only with itself, through the arbitrary convention <i>light on ⇒ cat</i>; with other LLMs it does much worse. Values from the Cat &amp; Dog cross-play figure in the paper (± spread on hover).";
+}
+
+/* ================================================================ TRACES */
+const TR_COLOR={grok:"--grok",gemini:"--gemini",deepseek:"--deepseek",gpt:"--gpt",claude:"--claude",neutral:"--neutral"};
+function initTraces(){
+  const list=$("#traceList");
+  TRACES.forEach((t,i)=>{ const b=document.createElement("button");
+    const models=t.boxes.map(x=>x.title.replace(/<[^>]+>/g,"").split(/ \(| —|—/)[0].trim());
+    b.innerHTML=`${t.game}<small>${[...new Set(models)].join(", ")}</small>`;
+    b.onclick=()=>showTrace(i); list.appendChild(b); });
+  showTrace(storeGet("zsc-trace",0));
+}
+function showTrace(i){
+  if(!(i>=0 && i<TRACES.length)) i=0;
+  document.querySelectorAll("#traceList button").forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
+  const t=TRACES[i];
+  $("#traceView").innerHTML=`<h3>${t.game}</h3><p class="caption">${t.caption}</p>`+
+    t.boxes.map(b=>`<div class="tbox" style="--m:var(${TR_COLOR[b.model]})"><div class="tt">${b.title}</div><div class="tb">${b.html}</div></div>`).join("");
+  storeSet("zsc-trace",i);
+}
+
+// Each init runs on its own, so one failing game can't take down the page. Errors go to body[data-test] for headless checks.
+(function(){
+  const errs=[];
+  [["index",initIndex],["nav",initNav],["toggle",initToggle],["catdog",initCD],["levers",initLV],["tiny",initTH],["tunnel",initNT],["bridge",initBB],["perm",initPL],
+   ["adhoc",initAC],["tiger",initTT],["semconv",initSC],["hintguess",initHG],["traces",initTraces]].forEach(([n,f])=>{
+    try{ f(); }catch(e){ errs.push(n+": "+e.message); console.error(e); } });
+    window.addEventListener("error",e=>{ document.body.dataset.test=(document.body.dataset.test||"")+" | "+e.message; });
+  document.body.dataset.test = errs.length ? "ERR "+errs.join(" | ") : "ok";
+})();
+</script>
+</body>
+</html>
