@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Source+Code+Pro:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{
+  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2393a6c4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   /* palette and type follow ahayler.github.io: dark navy by default, light via the theme button */
   --bg:#0d1626; --surface:#132036; --ink:#e2eaf6; --muted:#93a6c4; --line:#243552;
   --brand:#2b4a78; --accent:#8db0e2; --accent-soft:rgba(141,176,226,.12); --on-accent:#0d1626;
@@ -22,6 +23,7 @@
   color-scheme:dark;
 }
 :root[data-theme="light"]{
+  --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%234e6080' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --bg:#e8eff8; --surface:#f4f8fc; --ink:#13213a; --muted:#4e6080; --line:#c9d7ea;
   --brand:#2b5ea8; --accent:#2b5ea8; --accent-soft:rgba(43,94,168,.12); --on-accent:#ffffff;
   --good:#1E7B4B; --good-soft:#E3F1E8; --bad:#B42318; --bad-soft:#FBE9E7; --mid:#8A6D00; --mid-soft:#FBF1CF;
@@ -74,7 +76,7 @@ h3{font-size:1.15rem;margin:0 0 8px}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .spacer{flex:1}
-select{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%;min-height:40px}
+select{font:inherit;padding:6px 30px 6px 10px;border-radius:10px;border:1px solid var(--line);color:var(--ink);max-width:100%;min-height:40px;-webkit-appearance:none;appearance:none;background:var(--surface) var(--chev) no-repeat right 11px center/11px 7px;cursor:pointer}
 .row select{min-width:0;flex:0 1 auto}
 .trlink a{display:inline-block;padding:4px 0}
 .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
@@ -193,7 +195,8 @@ table.pay td.hit{outline:3px solid var(--ink);outline-offset:-3px;font-weight:70
 
 /* game index + picker */
 nav.tabs .wrap{align-items:center}
-nav.tabs select{flex:none;margin:6px 0;max-width:40vw;font-weight:600;font-size:.92rem}
+nav.tabs select{flex:none;margin:6px 0;max-width:none;font-weight:600;font-size:.92rem}
+@media (max-width:370px){nav.tabs a{padding:12px 6px}nav.tabs .wrap{gap:2px}nav.tabs select{font-size:.85rem;padding-left:8px;padding-right:26px;background-position:right 9px center}}
 .star{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);margin-left:6px;white-space:nowrap}
 #testsTable td{vertical-align:top}
 .glink{display:inline-block;padding:2px 8px;margin:1px 0 1px -8px;border-radius:999px;text-decoration:none}
@@ -1699,6 +1702,18 @@ function showTrace(i){
    ["adhoc",initAC],["tiger",initTT],["semconv",initSC],["hintguess",initHG],["traces",initTraces]].forEach(([n,f])=>{
     try{ f(); }catch(e){ errs.push(n+": "+e.message); console.error(e); } });
     window.addEventListener("error",e=>{ document.body.dataset.test=(document.body.dataset.test||"")+" | "+e.message; });
+  // size each dropdown to its selected option, so the arrow sits right after the text
+  const fitCanvas=document.createElement("canvas").getContext("2d");
+  const fitSelect=sel=>{ const o=sel.options[sel.selectedIndex]; if(!o) return; const cs=getComputedStyle(sel);
+    fitCanvas.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    sel.style.width=Math.ceil(fitCanvas.measureText(o.text).width+parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+parseFloat(cs.borderLeftWidth)*2+2)+"px"; };
+  const fitAll=()=>document.querySelectorAll("select").forEach(fitSelect);
+  document.addEventListener("change",e=>{ if(e.target.tagName==="SELECT") fitSelect(e.target); });
+  // selects also change from code (showGame), and webfonts change text widths
+  new MutationObserver(fitAll).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
+  fitAll(); if(document.fonts) document.fonts.ready.then(fitAll);
+  const pk=document.getElementById("gamePick"); if(pk){ const sv=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value");
+    Object.defineProperty(pk,"value",{get(){return sv.get.call(this);},set(v){sv.set.call(this,v);fitSelect(this);}}); }
   document.body.dataset.test = errs.length ? "ERR "+errs.join(" | ") : "ok";
 })();
 </script>
