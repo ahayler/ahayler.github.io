@@ -1,232 +1,438 @@
----
-layout: null
----
 <!DOCTYPE html>
-<html lang="en-US">
-
-<script src="{{ site.baseurl }}{% link js/copy_to_clipboard.js %}"></script>
-
+<html lang="en">
 <head>
-  <meta content="text/html; charset=UTF-8" http-equiv="Content-Type">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adrian Hayler</title>
+<meta name="description" content="Adrian Hayler: research scientist working on tabular foundation models (TabPFN) and coordination among LLM agents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: single 1080px column. Hero = name and bio left, portrait right.
+   Then a filterable paper list, and a news log. */
+:root {
+  /* dark is the default theme; light is opt-in via the theme button */
+  --bg: #0d1626;          /* deep navy */
+  --surface: #132036;
+  --fg: #e2eaf6;
+  --muted: #93a6c4;
+  --rule: #243552;
+  --a: #8db0e2;           /* soft blue (link/accent colour) */
+  --b: #f0b53a;           /* saffron, for awards */
+  --a-soft: rgba(141, 176, 226, .12);
+  --fig: #eef1f5;         /* figures are white-background PDFs; keep a light ground */
+  color-scheme: dark;
 
-  <meta content="width=device-width, initial-scale=1" name="viewport">
-  <title>{{ site.name }}</title>
-  <!-- Global site tag (gtag.js) - Google Analytics -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id={{ site.google_analytics }}"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
+  --f-display: "EB Garamond", Garamond, Georgia, serif;
+  --f-body: "EB Garamond", Garamond, Georgia, serif;
+  --f-mono: "EB Garamond", Garamond, Georgia, serif;
 
-    function gtag() {
-      dataLayer.push(arguments);
-    }
+  --s-1: .9375rem; --s0: 1.1875rem; --s1: 1.375rem; --s2: 2rem; --s3: clamp(2.6rem, 6vw, 4.4rem);
+  --wrap: 1080px;
+}
+:root[data-theme="light"] {
+  --bg: #e8eff8; --surface: #f4f8fc; --fg: #13213a; --muted: #4e6080; --rule: #c9d7ea;
+  --a: #2b5ea8; --b: #d9960f; --a-soft: rgba(43, 94, 168, .12); --fig: #ffffff;
+  color-scheme: light;
+}
 
-    gtag('js', new Date());
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 400 var(--s0)/1.6 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: var(--wrap); margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+a { color: var(--a); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--a); outline-offset: 3px; border-radius: 2px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
+.mono { font-family: var(--f-mono); }
+.label {
+  font: 500 var(--s-1)/1.3 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
 
-    gtag('config', '{{ site.google_analytics }}');
-  </script>
+/* ---------- top bar ---------- */
+header.top { border-bottom: 1px solid var(--rule); }
+header.top .wrap { display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding-block: 14px; }
+.brand { font: 600 1rem/1 var(--f-display); color: var(--fg); text-decoration: none; letter-spacing: -.01em; }
+nav.links { display: flex; gap: clamp(12px, 3vw, 28px); align-items: center; flex-wrap: wrap; }
+nav.links a { font: 400 var(--s-1)/1 var(--f-mono); color: var(--muted); text-decoration: none; }
+nav.links a:hover { color: var(--fg); }
+.theme-btn {
+  font: 400 var(--s-1)/1 var(--f-mono); background: none; border: 1px solid var(--rule); color: var(--muted);
+  padding: 6px 9px; border-radius: 4px; cursor: pointer;
+}
+.theme-btn:hover { color: var(--fg); border-color: var(--muted); }
 
-  <link
-    href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@700&family=Noto+Sans:wght@400;500;600;700&display=swap"
-    rel="stylesheet">
-  <link href="{{ 'assets/css/fontawesome.all.min.css' | relative_url }}" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css" rel="stylesheet">
-  <link href="{{ '/assets/css/bulma.min.css' | relative_url }}" rel="stylesheet">
-  <link href="{{ '/assets/css/index.css' | relative_url }}" rel="stylesheet">
+/* ---------- hero ---------- */
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); padding-block: clamp(40px, 7vw, 88px) 56px; align-items: end; }
+.hero h1 { font-size: var(--s3); font-weight: 600; line-height: 1; letter-spacing: -.02em; }
+.portrait { margin: 0; max-width: 340px; justify-self: end; width: 100%; position: relative; aspect-ratio: 6 / 7; border-radius: 4px; overflow: hidden; }
+.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; transition: opacity .25s ease; }
+.portrait .alt { opacity: 0; }
+.portrait[data-mood="sunflower"] .sunflower { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .portrait img { transition: none; } }
+.bio { max-width: 60ch; }
+.bio p { margin: 0 0 14px; }
+.bio p.lede { font-size: var(--s1); line-height: 1.5; }
+.contact { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 22px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 7px; font: 400 var(--s-1)/1 var(--f-mono);
+  padding: 0; border: 0; color: var(--a); text-decoration: none; background: none;
+  cursor: pointer;
+}
+.chip:hover { text-decoration: underline; }
+.chip svg { width: 14px; height: 14px; fill: currentColor; }
 
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
-  <script defer src="{{ '/js/fontawesome.all.min.js' | relative_url }}"></script>
-  <script src="{{ '/js/index.js' | relative_url }}"></script>
+
+
+/* ---------- sections ---------- */
+section.block { border-top: 1px solid var(--rule); }
+section.block > .wrap { padding-block: 56px; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 30px; flex-wrap: wrap; }
+.sec-head h2 { font-size: var(--s2); font-weight: 600; letter-spacing: -.02em; }
+
+
+/* papers */
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters button { font: 400 var(--s-1)/1 var(--f-mono); padding: 7px 10px; border: 1px solid var(--rule); border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+.filters button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); background: var(--surface); }
+.filters button .n { opacity: .6; margin-left: 4px; }
+ol.papers { list-style: none; margin: 0; padding: 0; }
+.paper { display: grid; grid-template-columns: 150px minmax(0, 1fr) 240px; gap: 8px 28px; padding-block: 22px; border-bottom: 1px solid var(--rule); }
+.paper:first-child { border-top: 1px solid var(--rule); }
+.p-meta { font: 400 var(--s-1)/1.5 var(--f-mono); color: var(--muted); }
+.p-meta .venue { color: var(--fg); display: block; }
+.p-meta .award { color: var(--b); display: block; }
+.p-thumb { position: relative; margin: 0; width: 240px; background: var(--fig); border: 1px solid var(--rule); border-radius: 4px; display: block; overflow: hidden; align-self: start; }
+.p-thumb img { width: 100%; height: auto; display: block; transition: transform .3s ease; }
+.p-thumb:hover img { transform: scale(1.04); }
+.p-thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .2s ease; }
+.p-thumb.playing video { opacity: 1; }
+.p-thumb.playing img { transform: none; }
+.p-thumb.tile { text-decoration: none; background: var(--a-soft); border-color: transparent; color: var(--a); font: 600 1.3rem/1.15 var(--f-display); letter-spacing: -.01em; text-align: center; }
+.p-title { font: 600 1.15rem/1.3 var(--f-display); letter-spacing: -.01em; margin: 0 0 6px; }
+.p-title a { color: var(--fg); text-decoration: none; }
+.p-title a:hover { color: var(--a); }
+.p-authors { font-size: .95rem; color: var(--muted); margin: 0 0 8px; }
+.p-authors .me { color: var(--fg); font-weight: 600; }
+.p-authors button { font: inherit; background: none; border: 0; padding: 0; color: var(--a); cursor: pointer; }
+.p-note { font: italic 400 .88rem/1.4 var(--f-body); color: var(--muted); }
+.p-tldr { margin: 0 0 10px; max-width: 70ch; }
+.p-links { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 400 var(--s-1)/1.4 var(--f-mono); }
+.p-links a, .p-links button { color: var(--a); background: none; border: 0; padding: 0; cursor: pointer; font: inherit; text-decoration: none; }
+.p-links a:hover, .p-links button:hover { text-decoration: underline; }
+pre.bib { grid-column: 2; margin: 10px 0 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; font: 400 .78rem/1.55 var(--f-mono); overflow-x: auto; color: var(--fg); }
+
+/* news */
+.news { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 28px; }
+.news dt { font: 400 var(--s-1)/1.6 var(--f-mono); color: var(--muted); padding-block: 12px; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.news dd { margin: 0; padding-block: 10px; border-top: 1px solid var(--rule); }
+.news .older { grid-column: 1 / -1; padding-top: 14px; }
+
+.email { user-select: all; color: var(--fg); }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); font: 400 var(--s-1)/1 var(--f-mono); padding: 10px 14px; border-radius: 4px; }
+
+@media (max-width: 860px) {
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); }
+  .portrait { justify-self: start; max-width: 220px; grid-row: 1; }
+}
+@media (max-width: 620px) {
+  .paper, .news { grid-template-columns: minmax(0, 1fr); }
+  .p-thumb { width: 100%; max-width: 320px; order: -1; }
+  pre.bib { grid-column: 1; }
+  .news dt { border-top: 1px solid var(--rule); padding-bottom: 0; }
+  .news dd { border-top: 0; padding-top: 4px; }
+  nav.links a.hide-sm { display: none; }
+}
+</style>
 </head>
-
 <body>
+<header class="top">
+  <div class="wrap">
+    <nav class="links" aria-label="Sections">
+      <a href="#papers">Publications</a>
+      <a href="#news" class="hide-sm">News</a>
+      <button class="theme-btn" id="theme-btn" type="button" aria-label="Toggle colour theme"><span style="font-family:system-ui,sans-serif">◐</span> theme</button>
+    </nav>
+  </div>
+</header>
 
+<main id="top">
   <section class="hero">
-    <div class="hero-body container is-max-desktop">
-      <div class="columns is-vcentered">
-
-        <div class="column is-4">
-          <div class="portrait">
-            <img src="{{ '/images/portrait.jpg' | relative_url }}" />
-          </div>
+    <div class="wrap">
+      <div>
+        <h1>Adrian Hayler</h1>
+        <div class="bio" style="margin-top:22px">
+          <p class="lede">Currently, I am a Research Scientist at Prior Labs, where I work on foundation models for structured data.</p>
+          <p>Before that I completed an MSc in Advanced Computer Science at the University of Oxford and a BSc in Mathematics at the Technical University of Munich (TUM). I was fortunate enough to conduct research under some amazing mentors: Daniel Cremers, Jakob Foerster, Michael Bronstein, Christian Rupprecht and İsmail İlkan Ceylan. Previously, I worked/interned at QuantCo and Jane Street.</p>
         </div>
-
-        <div class="column">
-          <h1 class="title">
-            <b>Hello, I'm {{ site.name }}</b>
-          </h1>
-          <div class="content has-text-justified">
-            {{ site.description | markdownify }}
-            <div class="buttons">
-              <!-- <a class="external-link button is-light" href="cv.html">
-                <span class="icon"><i class="fas fa-file"></i></span>
-                <span>CV</span>
-              </a> -->
-
-              <a class="external-link button is-light"
-                href="https://scholar.google.com/citations?user={{ site.google_scholar }}">
-                <span class="icon"><i class="ai ai-google-scholar"></i></span>
-                <span>Scholar</span>
-              </a>
-
-              <a class="external-link button is-light" href="https://github.com/{{ site.github_username }}">
-                <span class="icon"><i class="fab fa-github"></i></span>
-                <span>Github</span>
-              </a>
-
-              <a class="external-link button is-light" href="https://twitter.com/{{ site.twitter_username }}">
-                <span class="icon"><i class="fab fa-twitter"></i></span>
-                <span>Twitter</span>
-              </a>
-            </div>
-
-          </div>
+        <div class="contact">
+          <a class="chip" href="https://scholar.google.com/citations?user=eYIe5FcAAAAJ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 1 9.5l4 2.4V17c0 2 3.1 4 7 4s7-2 7-4v-5.1l2-1.2V16h2V9.5L12 3zm0 2.3 7.6 4.2L12 13.7 4.4 9.5 12 5.3z"/></svg>Scholar</a>
+          <a class="chip" href="https://github.com/ahayler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>GitHub</a>
+          <a class="chip" href="https://x.com/adrihayler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 2.3h3.4l-7.4 8.4 8.7 11.5h-6.8l-5.3-7-6.1 7H1.3l7.9-9L.9 2.3h7l4.8 6.3 5.5-6.3zm-1.2 17.9h1.9L7 4.2H5l12 16z"/></svg>@adrihayler</a>
+          <button class="chip" type="button" data-copy="a.hayler@gmx.de"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2V5zm2 2v.5l8 5 8-5V7H4zm16 2.8-8 5-8-5V17h16V9.8z"/></svg>a.hayler@gmx.de</button>
         </div>
       </div>
+
+      <figure class="portrait" id="portrait">
+        <img src="assets/home/portrait.jpg" alt="Portrait of Adrian Hayler">
+        <img class="alt sunflower" src="assets/home/sunflower.jpg" alt="">
+      </figure>
     </div>
   </section>
 
-  <!-- News. -->
-  <div class="hr">
-    <div class="container">
-      <hr>
-    </div>
-  </div>
-
-  <section class="section">
-    <div class="container is-max-desktop">
-
-      <h2 class="title is-3">News</h2>
-      <div class="content">
-        <ul>
-          {% for news in site.data.news %}
-          <li>
-            <b>{{ news.date }}</b>: {{ news.description | markdownify | remove: '<p>' | remove: '</p>' }}
-          </li>
-          {% endfor %}
-        </ul>
+  <section class="block" id="papers">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Publications</h2>
+        <div class="filters" id="filters" role="group" aria-label="Filter papers"></div>
       </div>
-  </section>
-
-  <!-- Publications. -->
-  <div class="hr">
-    <div class="container">
-      <hr>
-    </div>
-  </div>
-
-  <section class="section">
-    <div class="container is-max-desktop">
-      <h2 class="title is-3">Publications</h2>
-
-      {% assign sorted = site.publications | reverse %}
-      {% for publication in sorted %}
-      <div class="publication-block columns">
-
-        <div class="column is-4">
-          <div class="publication-image {% if publication.image_mouseover %}publication-mousecell{% endif %}">
-            {% if publication.image_mouseover contains "mp4" %}
-            <video autoplay preload playsinline class="" height="100%" loop muted width="100%">
-              <source src="{{publication.permalink}}{{ publication.image_mouseover }}" type="video/mp4">
-              Your browser does not support the video tag.
-            </video>
-            {% endif %}
-            {% if publication.permalink != false %}
-            <img alt="{{publication.title}}" src="{{publication.permalink}}{{ publication.image }}" />
-            {% else %}
-            <img alt="{{publication.title}}" src="{{ publication.image }}" />
-            {% endif %}
-          </div>
-        </div>
-
-        <div class="column">
-          <div class="content">
-            {% if publication.permalink != false %}
-            <h3 class="publication-title"><a href="{{ publication.permalink }}">{{ publication.title }}</a></h3>
-            {% else %}
-            <h3 class="publication-title">{{ publication.title }}</h3>
-            {% endif %}
-            <div class="publication-authors">
-              {% for author_id in publication.authors %}
-              {% if site.data.authors_external[author_id.name] != nil %}
-              {% assign author = site.data.authors_external[author_id.name] %}
-              {% endif %}
-              {% if site.data.authors_internal[author_id.name] != nil %}
-              {% assign author = site.data.authors_internal[author_id.name] %}
-              {% endif %}
-              <span class="author-block {% if author.is_me %}author-me{% endif %}">
-                {% if author.is_me %}
-                {{ author.first_name }} {{author.middle_name}} {{ author.last_name }}<sup>
-                  {% if author_id.equal_contribution != nil %}*{% endif %}
-                </sup>{% if forloop.last == false %},{%
-                endif %}
-                {% else %}
-                <a href="{{author.website}}">{{ author.first_name }} {{ author.middle_name }} {{ author.last_name
-                  }}</a><sup>
-                  {% if author_id.equal_contribution != nil %}*{% endif %}
-                </sup>{% if forloop.last == false %},{% endif %}
-                {% endif %}
-              </span>
-              {% endfor %}
-            </div>
-            <div class="publication-venue">
-              <span>{{ publication.venue }}</span>
-              {% for award in publication.awards %}
-              <span class="publication-venue-emph">{{ award }}<span>
-                  {% endfor %}
-            </div>
-            <p class="publication-description">{{ publication.description | markdownify | remove: '<p>' | remove: '</p>' }}</p>
-            <p>
-              {% for link in publication.links %}
-              <a href="{{ link.link }}">{{link.name}}</a>
-              {% if forloop.last == false or publication.citation != nil %}|{% endif %}
-              {% endfor %}
-              {% if publication.citation != nil %}
-              <a onclick="CopyToClipboard('{{publication.citation}}')" class="btn btn--primary">
-                Citation <i class="fa fa-copy"></i>
-              </a>
-              {% endif %}
-            </p>
-          </div>
-        </div>
-      </div>
-      {% if forloop.last == false %}
-      <hr>
-      {% endif %}
-      {% endfor %}
-    </div>
+      <ol class="papers" id="paper-list"></ol>
     </div>
   </section>
 
-
-  <footer class="footer">
-    <div class="container">
-      <div class="content footer-links has-text-centered">
-        <a href="mailto:{{ site.email }}">
-          <i class="fas fa-envelope"></i>
-        </a>
-        <a class="external-link" href="https://github.com/{{ site.github_username }}">
-          <i class="fab fa-github"></i>
-        </a>
-        <a class="external-link" href="https://scholar.google.com/citations?user={{ site.google_scholar }}">
-          <i class="ai ai-google-scholar"></i>
-        </a>
-        <a class="external-link" href="https://twitter.com/{{ site.twitter_username }}">
-          <i class="fab fa-twitter"></i>
-        </a>
-      </div>
-      <div class="columns is-centered has-text-centered">
-        <div class="column is-8">
-          <div class="content">
-            <p>
-              Credit for this template goes to <a href="https://github.com/keunhong/keunhong.github.io">Keunhong
-                Park</a>.
-            </p>
-          </div>
-        </div>
-      </div>
+  <section class="block" id="news">
+    <div class="wrap">
+      <div class="sec-head"><h2>News</h2></div>
+      <dl class="news" id="news-list"></dl>
     </div>
-  </footer>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
 
+<script>
+/* ===================== data ===================== */
+const ME = "Adrian Hayler";
+
+const PAPERS = [
+  { id: "tabpfn4", img: "assets/home/tabpfn4.jpg", year: 2026, area: "tabular", team: true, teamOnly: true,
+    title: "TabPFN-4: The Next Step for Predictive Intelligence",
+    authors: [ME],
+    venue: "Prior Labs preview",
+    tldr: "Our novel subquadratic architecture for TabPFN-4 allows us to scale to 10M rows in a single forward pass. We set new Pareto frontiers on BeyondArena and all other evaluated benchmarks.",
+    links: [["Blog post", "https://priorlabs.ai/technical-reports/tabpfn-4-preview"]] },
+  { id: "zsc", img: "assets/home/zsc.jpg", year: 2026, area: "agents", first: true, equal: [ME, "Shashank Reddy"],
+    title: "Zero-Shot Coordination among LLM Agents",
+    authors: [ME, "Shashank Reddy", "Andrei Lupu", "Johannes Forkel", "Bidipta Sarkar", "Siheng Feng", "Jakob N. Foerster"],
+    venue: "NeurIPS 2026", award: "Oral, MALGAI @ ICLR 2026",
+    tldr: "The first systematic study of zero-shot coordination among LLM agents. We find that even in simplified settings LLM agents often fail to coordinate at test time, provide a detailed study of the underlying causes, and propose coordination-friendly definitions as a way to mitigate these issues.",
+    links: [["arXiv", "https://arxiv.org/abs/2611.06409"], ["Code", "https://github.com/ahayler/zsc-llm-agents"]],
+    bib: { type: "inproceedings", key: "hayler2026zsc", booktitle: "Advances in Neural Information Processing Systems (NeurIPS)" } },
+  { id: "relarena", img: "assets/home/relarena.jpg", year: 2026, area: "tabular", first: true,
+    title: "Advancing Open and Reproducible Relational Learning: RelArena-α, TabPFN-Rel and RPI",
+    authors: [ME, "Klemens Flöge", "Alan Arazi", "Rishabh Ranjan", "Jure Leskovec", "Felix Birkel", "Brendan Roof", "Anurag Garg", "Kristina Collins", "Lydia Sidhoum", "Jonas Kübler", "Siyuan Guo", "Oscar Key", "Jan Hendrik Metzen", "Rylee Grace", "David Salinas", "Arthur Cahu", "Simon Bing", "Benjamin Jäger", "Tuana Çelik", "Mihir Manium", "Vitor Monteiro", "Jake Robertson", "Jerry Chen", "Eliott Kalfon", "Tomás Pereda", "Lilly Wehrhahn", "Dominik Safaric", "Tobias Schroeder", "Georg Grab", "Diana Kriuchkova", "Clara Cornu", "Philipp Singer", "Nick Erickson", "Vahid Balazadeh", "Marie Salmon", "Simone Alessi", "Kürşat Kaya", "Philipp Jund", "Léo Grinsztajn", "Yann LeCun", "Bernhard Schölkopf", "Madelon Hulsebos", "Lennart Purucker", "Sauraj Gambhir", "Frank Hutter", "Noah Hollmann"],
+    venue: "arXiv 2608.16319",
+    tldr: "RelArena-α standardizes data loading, evaluation protocols and tuning on RelBench v1 to enable reproducible and comparable benchmarking of relational learning approaches. We additionally introduce TabPFN-Rel, our relational harness for TabPFN, and RPI, an open, model-agnostic interface for applying relational learning methods to new databases.",
+    thumbLink: "https://huggingface.co/spaces/RelArena/leaderboard",
+    links: [["arXiv", "https://arxiv.org/abs/2608.16319"], ["Leaderboard", "https://huggingface.co/spaces/RelArena/leaderboard"]],
+    bib: { type: "article", key: "hayler2026relarena", journal: "arXiv preprint arXiv:2608.16319" } },
+  { id: "tabpfn35", img: "assets/home/tabpfn35.jpg", year: 2026, area: "tabular", team: true,
+    title: "TabPFN-3.5: Technical Report",
+    authors: ["Benjamin Jäger", "Nick Erickson", "Léo Grinsztajn", "Felix Birkel", "Klemens Flöge", "Oscar Key", "Kürşat Kaya", "Jonas Kübler", "Adèle Frankel", "Tobias Schröder", "Anurag Garg", "Jan Hendrik Metzen", "David Salinas", "Simon Bing", "Kristina Collins", "Tuana Çelik", "Vahid Balazadeh", "Lydia Sidhoum", "Tomás Pereda", "Brendan Roof", "Andrej Tschalzev", "Siyuan Guo", "Philipp Singer", "Lennart Purucker", "Jake Robertson", "Marie Salmon", "Philipp Jund", "Jerry Chen", "Diana Kriuchkova", "Arthur Cahu", "Eliott Kalfon", ME, "Georg Grab", "Vitor Monteiro", "Lilly Wehrhahn", "Dominik Safaric", "Clara Cornu", "Alan Arazi", "Rylee Grace", "Simone Alessi", "Mihir Manium", "Bernhard Schölkopf", "Yann LeCun", "Madelon Hulsebos", "Sauraj Gambhir", "Noah Hollmann", "Frank Hutter"],
+    venue: "arXiv 2609.17895",
+    teamNote: "Author order randomized.",
+    tldr: "An updated version of TabPFN-3 with particularly strong performance on non-i.i.d. data, multimodal, high-cardinality and wide tables.",
+    links: [["arXiv", "https://arxiv.org/abs/2609.17895"], ["Code", "https://github.com/PriorLabs/TabPFN"]],
+    bib: { type: "article", key: "jaeger2026tabpfn35", journal: "arXiv preprint arXiv:2609.17895" } },
+  { id: "tabpfn3", img: "assets/home/tabpfn3.jpg", year: 2026, area: "tabular", team: true,
+    title: "TabPFN-3: Technical Report",
+    authors: ["Léo Grinsztajn", "Klemens Flöge", "Oscar Key", "Felix Birkel", "Philipp Jund", "Brendan Roof", "Mihir Manium", "Shi Bin Hoo", "Magnus Bühler", "Anurag Garg", "Dominik Safaric", "Jake Robertson", "Benjamin Jäger", "Simone Alessi", ME, "Vladyslav Moroshan", "Lennart Purucker", "Philipp Singer", "Alan Arazi", "Julien Siems", "Jan Hendrik Metzen", "Georg Grab", "Nick Erickson", "Siyuan Guo", "Eliott Kalfon", "Simon Bing", "David Salinas", "Clara Cornu", "Lilly Charlotte Wehrhahn", "Diana Kriuchkova", "Kürşat Kaya", "Lydia Sidhoum", "Marie Salmon", "Jerry Chen", "Madelon Hulsebos", "Yann LeCun", "Samuel Müller", "Bernhard Schölkopf", "Sauraj Gambhir", "Noah Hollmann", "Frank Hutter"],
+    venue: "arXiv 2605.13986",
+    teamNote: "Authors ordered by join date.",
+    tldr: "Scales TabPFN to 1M training rows, up to 20× faster than TabPFN-2.5, and introduces test-time compute scaling for tabular foundation models. New state of the art on TabArena and RelBench v1.",
+    links: [["arXiv", "https://arxiv.org/abs/2605.13986"], ["Code", "https://github.com/PriorLabs/TabPFN"]],
+    bib: { type: "article", key: "grinsztajn2026tabpfn3", journal: "arXiv preprint arXiv:2605.13986" } },
+  { id: "discobench", img: "assets/home/discobench.jpg", year: 2026, area: "discovery",
+    title: "DiscoGen: Procedural Generation of Algorithm Discovery Tasks in Machine Learning",
+    authors: ["Alexander D. Goldie", "Zilin Wang", ME, "Deepak Nathani", "Edan Toledo", "Ken Thampiratwong", "Aleksandra Kalisz", "Michael Beukman", "Alistair Letcher", "Shashank Reddy", "Clarisse Wibault", "Theo Wolf", "Charles O’Neill", "Shimon Whiteson", "Jakob N. Foerster", "Roberta Raileanu"],
+    venue: "ICML 2026",
+    tldr: "DiscoGen procedurally generates billions of algorithm discovery tasks across machine learning, of varying difficulty, for training and evaluating algorithm discovery agents.",
+    links: [["arXiv", "https://arxiv.org/abs/2603.17863"], ["Blog", "https://alexgoldie.github.io/discobench-blog/"], ["Code", "https://github.com/AlexGoldie/discobench"]],
+    bib: { type: "inproceedings", key: "goldie2026discogen", booktitle: "International Conference on Machine Learning (ICML)" } },
+  { id: "tabpfn25", img: "assets/home/tabpfn_2_5.jpg", year: 2025, area: "tabular", team: true,
+    title: "TabPFN-2.5: Advancing the State of the Art in Tabular Foundation Models",
+    authors: ["Léo Grinsztajn", "Klemens Flöge", "Oscar Key", "Felix Birkel", "Brendan Roof", "Phil Jund", "Benjamin Jäger", ME, "Dominik Safaric", "Simone Alessi", "Felix Jablonski", "Mihir Manium", "Rosen Yu", "Anurag Garg", "Jake Robertson", "Shi Bin Hoo", "Vladyslav Moroshan", "Magnus Bühler", "Lennart Purucker", "Bernhard Schölkopf", "Noah Hollmann", "Frank Hutter", "Clara Cornu", "Lilly Charlotte Wehrhahn", "Alessandro Bonetto", "Sauraj Gambhir"],
+    venue: "arXiv 2511.08667", award: "Spotlight, AITD @ EurIPS 2025",
+    teamNote: "Authors ordered by join date.",
+    tldr: "Scales the number of cells TabPFN can handle by 20×, improving accuracy and runtime while setting a new SOTA.",
+    links: [["arXiv", "https://arxiv.org/abs/2511.08667"], ["Code", "https://github.com/PriorLabs/TabPFN"]],
+    bib: { type: "article", key: "grinsztajn2025tabpfn25", journal: "arXiv preprint arXiv:2511.08667" } },
+  { id: "tag", img: "assets/home/tag.jpg", year: 2025, area: "tabular", first: true,
+    title: "Bringing Graphs to the Table: Zero-shot Node Classification via Tabular Foundation Models",
+    authors: [ME, "Xingyue Huang", "İsmail İlkan Ceylan", "Michael Bronstein", "Ben Finkelshtein"],
+    venue: "NPGML @ NeurIPS 2025", award: "Oral",
+    tldr: "Tabular foundation models, used as in-context learners, beat existing graph foundation models and end-to-end baselines on zero-shot node classification by a wide margin.",
+    links: [["arXiv", "https://arxiv.org/abs/2509.07143"], ["Code", "https://github.com/ahayler/tag"]],
+    bib: { type: "article", key: "hayler2025tag", journal: "arXiv preprint arXiv:2509.07143" } },
+  { id: "s4c", img: "assets/home/s4c.jpg", video: "assets/home/s4c.mp4", year: 2024, area: "vision", first: true, equal: [ME, "Felix Wimbauer"],
+    title: "S4C: Self-Supervised Semantic Scene Completion with Neural Fields",
+    authors: [ME, "Felix Wimbauer", "Dominik Muhle", "Christian Rupprecht", "Daniel Cremers"],
+    venue: "3DV 2024", award: "Spotlight",
+    tldr: "The first self-supervised approach to semantic scene completion, close to fully supervised methods on SSCBench KITTI-360.",
+    links: [["Project page", "https://ahayler.github.io/publications/s4c/"], ["arXiv", "https://arxiv.org/abs/2310.07522"], ["Code", "https://github.com/ahayler/s4c"]],
+    bib: { type: "inproceedings", key: "hayler2024s4c", booktitle: "International Conference on 3D Vision (3DV)" } },
+];
+
+const NEWS = [
+  ["Nov 2026", "Released a preview of <a href=\"https://priorlabs.ai/technical-reports/tabpfn-4-preview\">TabPFN-4</a>, which scales to 10M rows."],
+  ["Sep 2026", "<em>Zero-Shot Coordination among LLM Agents</em> accepted at NeurIPS 2026."],
+  ["Sep 2026", "Released <a href=\"https://arxiv.org/abs/2609.17895\">TabPFN-3.5</a>, our new flagship tabular foundation model."],
+  ["Aug 2026", "Released <a href=\"https://arxiv.org/abs/2608.16319\">RelArena-α, TabPFN-Rel and RPI</a>, Prior Labs’ first open release for relational learning, which I led."],
+  ["May 2026", "Released <a href=\"https://arxiv.org/abs/2605.13986\">TabPFN-3</a>: 1M rows, 20× faster, and test-time compute scaling for TFMs (thinking mode)."],
+  ["May 2026", "DiscoGen accepted at ICML 2026."],
+  ["Apr 2026", "Zero-Shot Coordination among LLM Agents is an oral at the MALGAI workshop at ICLR 2026."],
+  ["Dec 2025", "Released <a href=\"https://alexgoldie.github.io/discobench-blog/\">DiscoGen</a>, a procedural generator of algorithm discovery tasks."],
+  ["Nov 2025", "TabPFN-2.5 is out on arXiv, and a spotlight at AITD @ EurIPS 2025."],
+  ["Sep 2025", "<em>Bringing Graphs to the Table</em> accepted as an oral at NPGML @ NeurIPS 2025."],
+  ["Jan 2024", "S4C selected as a spotlight at 3DV 2024."],
+  ["Oct 2023", "S4C accepted at 3DV 2024, with <a href=\"https://github.com/ahayler/s4c\">code</a>."],
+];
+
+/* ===================== helpers ===================== */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 1600);
+}
+async function copy(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); }
+  catch { toast("Copy blocked here. Select the text instead."); }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-copy]");
+  if (b) copy(b.dataset.copy, "Email address copied");
+});
+
+/* ===================== theme ===================== */
+(function theme() {
+  const root = document.documentElement;
+  // new key, so a light choice saved before dark became the default doesn't stick
+  try { if (localStorage.getItem("theme-v2") === "light") root.dataset.theme = "light"; } catch {}
+  $("#theme-btn").addEventListener("click", () => {
+    const light = root.dataset.theme !== "light";
+    if (light) root.dataset.theme = "light"; else delete root.dataset.theme;
+    try { localStorage.setItem("theme-v2", light ? "light" : "dark"); } catch {}
+  });
+})();
+
+/* ===================== portrait: hover → sunflower ===================== */
+(function portrait() {
+  const fig = $("#portrait");
+  const start = () => { fig.dataset.mood = "sunflower"; };
+  const stop = () => { delete fig.dataset.mood; };
+  fig.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") start(); });
+  fig.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") stop(); });
+  // touch has no hover: a tap shows the sunflower, the next tap resets it
+  fig.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") fig.dataset.mood ? stop() : start(); });
+})();
+
+/* ===================== papers ===================== */
+const AREAS = [["all", "All"], ["tabular", "FMs for structured data"], ["agents", "LLM agents"], ["discovery", "Automated research"], ["vision", "3D vision"]];
+let filter = "all";
+const expanded = new Set(), bibOpen = new Set();
+
+function authorHTML(p) {
+  const fmt = a => {
+    const star = p.equal && p.equal.includes(a) ? "*" : "";
+    return a === ME ? `<span class="me">${esc(a)}${star}</span>` : esc(a) + star;
+  };
+  const list = p.authors;
+  if (p.team) {
+    const note = p.teamNote ? `<br><span class="p-note">${esc(p.teamNote)}</span>` : "";
+    if (p.teamOnly) return `Prior Labs Team, incl. <span class="me">${ME}</span>${note}`;
+    const who = expanded.has(p.id)
+      ? `: ${list.map(fmt).join(", ")} <button type="button" data-collapse="${p.id}">show less</button>`
+      : `, incl. <span class="me">${ME}</span>, <button type="button" data-expand="${p.id}">all ${list.length} contributors</button>`;
+    return `Prior Labs Team${who}${note}`;
+  }
+  if (list.length <= 8 || expanded.has(p.id)) {
+    let s = list.map(fmt).join(", ");
+    if (list.length > 8) s += ` <button type="button" data-collapse="${p.id}">show less</button>`;
+    return s;
+  }
+  const head = list.slice(0, 3).map(fmt);
+  if (list.indexOf(ME) >= 3) head.push("…", fmt(ME));
+  return head.join(", ") + `, <button type="button" data-expand="${p.id}">+${list.length - head.filter(x => x !== "…").length} more</button>`;
+}
+
+function bibtex(p) {
+  const b = p.bib;
+  const toBib = a => { const parts = a.split(" "); const last = parts.pop(); return `${last}, ${parts.join(" ")}`; };
+  const author = b.authorOverride || p.authors.map(toBib).join(" and ");
+  const venue = b.journal ? `  journal   = {${b.journal}},` : `  booktitle = {${b.booktitle}},`;
+  return `@${b.type}{${b.key},\n  title     = {${p.title}},\n  author    = {${author}},\n${venue}\n  year      = {${p.year}}\n}`;
+}
+
+function renderFilters() {
+  const count = k => k === "all" ? PAPERS.length : PAPERS.filter(p => p.area === k).length;
+  $("#filters").innerHTML = AREAS.map(([k, label]) =>
+    `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${label}<span class="n">${count(k)}</span></button>`).join("");
+}
+
+function renderPapers() {
+  const shown = PAPERS.filter(p => filter === "all" || p.area === filter);
+  $("#paper-list").innerHTML = shown.map(p => {
+    const main = p.links[0][1];
+    return `<li class="paper" id="p-${p.id}">
+      <div class="p-meta"><span class="venue">${esc(p.venue)}</span>${p.award ? `<span class="award">${esc(p.award)}</span>` : ""}${p.year}</div>
+      <div>
+        <h3 class="p-title"><a href="${main}">${esc(p.title)}</a></h3>
+        <p class="p-authors">${authorHTML(p)}</p>
+        <p class="p-tldr">${esc(p.tldr)}</p>
+        <div class="p-links">${p.links.map(([n, u]) => `<a href="${u}">${n}</a>`).join("")}
+          ${p.bib ? `<button type="button" data-bib="${p.id}" aria-expanded="${bibOpen.has(p.id)}">BibTeX</button>` : ""}</div>
+      </div>
+      ${p.img ? `<a class="p-thumb" href="${p.thumbLink || main}" tabindex="-1"><img src="${p.img}" alt="" loading="lazy">${p.video ? `<video src="${p.video}" muted loop playsinline preload="none"></video>` : ""}</a>`
+              : `<a class="p-thumb tile" href="${main}" tabindex="-1" aria-hidden="true">${esc(p.tile)}</a>`}
+      ${bibOpen.has(p.id) ? `<pre class="bib">${esc(bibtex(p))}</pre>` : ""}
+    </li>`;
+  }).join("");
+}
+
+$("#filters").addEventListener("click", e => {
+  const b = e.target.closest("[data-f]"); if (!b) return;
+  filter = b.dataset.f; renderFilters(); renderPapers();
+});
+$("#paper-list").addEventListener("click", e => {
+  const t = e.target;
+  if (t.dataset.expand) { expanded.add(t.dataset.expand); renderPapers(); }
+  else if (t.dataset.collapse) { expanded.delete(t.dataset.collapse); renderPapers(); }
+  else if (t.dataset.bib) {
+    const id = t.dataset.bib, p = PAPERS.find(x => x.id === id);
+    if (bibOpen.has(id)) bibOpen.delete(id); else { bibOpen.add(id); copy(bibtex(p), "BibTeX copied"); }
+    renderPapers();
+  }
+});
+renderFilters(); renderPapers();
+
+// a preview with a video plays it while the mouse is over it (as on the old site)
+$("#paper-list").addEventListener("mouseover", e => {
+  const a = e.target.closest(".p-thumb"), v = a && a.querySelector("video");
+  if (!v || a.contains(e.relatedTarget)) return;
+  a.classList.add("playing"); v.play().catch(() => a.classList.remove("playing"));
+});
+$("#paper-list").addEventListener("mouseout", e => {
+  const a = e.target.closest(".p-thumb"), v = a && a.querySelector("video");
+  if (!v || a.contains(e.relatedTarget)) return;
+  a.classList.remove("playing"); v.pause(); v.currentTime = 0;
+});
+
+// "Nov 2026" → "11/2026"
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthYear = d => { const [m, y] = d.split(" "); return `${String(MONTHS.indexOf(m) + 1).padStart(2, "0")}/${y}`; };
+$("#news-list").innerHTML = NEWS.map(([d, t]) => `<dt>${monthYear(d)}</dt><dd>${t}</dd>`).join("");
+
+</script>
 </body>
-
 </html>
